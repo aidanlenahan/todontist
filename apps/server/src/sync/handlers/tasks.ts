@@ -1,5 +1,4 @@
 import { isUncompletable, keyAfter, LIMITS, ulid, type Task } from '@todontist/core';
-import { settingsSchema } from '@todontist/sync';
 import type { CommandContext } from '../context.js';
 import { diff } from '../context.js';
 import { SyncError } from '../errors.js';
@@ -42,9 +41,7 @@ function hasTime(date: string | undefined): boolean {
 
 function maybeAutoReminder(ctx: CommandContext, task: Task): void {
   if (!hasTime(task.due?.date)) return;
-  const row = ctx.store.stmt('SELECT data FROM settings WHERE owner_id = ?').get(ctx.store.ownerId) as
-    { data: string } | undefined;
-  const minutes = settingsSchema.parse(row ? JSON.parse(row.data) : {}).autoReminderMinutes;
+  const minutes = ctx.settings().autoReminderMinutes;
   if (minutes === null) return;
   ctx.store.insert('reminders', {
     id: ulid(),
@@ -269,16 +266,10 @@ export const taskHandlers: Handlers<TaskCommands> = {
     if (isUncompletable(task.content)) throw SyncError.forbidden('This task cannot be completed');
     if (task.checked) return;
     if (task.due?.isRecurring) {
-      if (!ctx.nextOccurrence) {
-        throw new SyncError(
-          'NOT_IMPLEMENTED',
-          'Recurring dates are not supported yet; use task_complete_occurrence',
-          501,
-        );
-      }
-      const next = ctx.nextOccurrence(task.due, ctx.now);
+      const settings = ctx.settings();
+      const next = ctx.nextOccurrence(task.due, ctx.now, settings);
       if (next) {
-        completeOccurrence(ctx, task, next, false, ctx.now);
+        completeOccurrence(ctx, task, next, settings.resetSubtasksOnRecur, ctx.now);
         return;
       }
     }

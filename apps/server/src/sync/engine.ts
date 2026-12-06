@@ -13,6 +13,7 @@ import {
 import { currentSeq, type DB } from '../db/database.js';
 import { rowToObject, Store, type Table } from '../db/store.js';
 import { createContext, type NextOccurrence } from './context.js';
+import { nextOccurrenceFromSettings } from './recurrence.js';
 import { SyncError } from './errors.js';
 import { labelFilterHandlers } from './handlers/labels-filters.js';
 import { miscHandlers } from './handlers/misc.js';
@@ -64,7 +65,11 @@ export class SyncEngine {
     private readonly db: DB,
     readonly ownerId: string,
     private readonly opts: SyncEngineOptions = {},
-  ) {}
+  ) {
+    this.nextOccurrence = opts.nextOccurrence ?? nextOccurrenceFromSettings;
+  }
+
+  private readonly nextOccurrence: NextOccurrence;
 
   private now(): string {
     return (this.opts.clock?.() ?? new Date()).toISOString();
@@ -125,7 +130,7 @@ export class SyncEngine {
       const now = this.now();
       this.db.transaction(() => {
         const store = new Store(this.db, this.ownerId, now);
-        const result = handler(createContext(store, this.opts.nextOccurrence), parsed.data as never);
+        const result = handler(createContext(store, this.nextOccurrence), parsed.data as never);
         if (cmd.tempId && result?.id) {
           this.db
             .prepare('INSERT OR REPLACE INTO temp_ids (temp_id, real_id, created_at) VALUES (?, ?, ?)')

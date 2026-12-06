@@ -80,7 +80,7 @@ commands named `task_*` instead of `item_*`; reordering is an `orderKey` field o
   - [x] `reminder_add/update/delete`, `comment_add/update/delete` (task or project)
   - [x] `settings_update` (nested groups merged), `view_options_set/delete`
 - [x] Business rules: 4 sub-task levels, 3 project levels, 20 sections, 300 active tasks/projects; complete parent ⇒ children; uncomplete child ⇒ ancestors (to end of list); delete cascades; Inbox can't be deleted/archived/moved/renamed; uncompletable `* ` tasks; auto-reminder for timed tasks; unknown labels auto-created
-- [ ] `task_close` on recurring tasks waits for the Phase 2 recurrence engine (returns NOT_IMPLEMENTED; `task_complete_occurrence` works now)
+- [x] `task_close` on recurring tasks advances to the next date (Phase 2 engine)
 - [x] Activity log for every mutating command with old/new values; `GET /api/v1/activity` (cursor pages)
 - [x] Completion history `GET /api/v1/tasks/completed` + completed task objects `GET /api/v1/tasks/completed/objects`
 - [ ] REST convenience API + personal API tokens → moved to Phase 15 (integrations)
@@ -91,58 +91,63 @@ commands named `task_*` instead of `item_*`; reordering is an `orderKey` field o
 
 ## Phase 2 — Core engines (`packages/core`, pure TS, heavily tested)
 
+Done 2026-12-06 (409 new tests in `packages/core`; 485 in the repo). Code: `packages/core/src/dates/`
+(civil time + zones, lexicon, grammar, recurrence, due API), `quick-add.ts`, `filter.ts`.
+The server now advances recurring tasks itself (`apps/server/src/sync/recurrence.ts`).
+
 ### 2a. Natural-language date parser
 
-- [ ] Tokenizer tolerant of typos/abbreviations (`tod`, `tom`, `tmr`, `mon`, `sept`)
-- [ ] Absolute: `jan 27`, `27 jan`, `27/1`, `01/27/2023`, `2023-01-27`, `27th` (respect date_format setting for D/M vs M/D)
-- [ ] Relative: today/tomorrow/yesterday, `next week|month|year|<weekday>`, `this/next weekend`, `later this week`, `someday`, `mid <month>`, `end of month`, `in N days/weeks/months/hours`, `+N days`
-- [ ] Ordinals: `3rd friday jan`, `first day`, `last workday`
-- [ ] Offsets: `50 days before new year's eve`, `6 weeks before 21 Jul`, `28 days after 21 July`
-- [ ] Times: `at 10`, `16:00`, `7pm`, `noon`, `midnight`, `morning/afternoon/evening/night`, `tom morning`; bare `6pm` rolls to tomorrow if passed
-- [ ] Holidays list (new year day, valentine, halloween, new year eve) — extensible
-- [ ] `no date` / `no due date`
-- [ ] Returns `{due, matchedRange}` so the UI can highlight & un-highlight the matched text
-- [ ] 300+ table-driven tests with a fixed "now" and timezone matrix (incl. DST transitions)
+- [x] Tokenizer tolerant of typos/abbreviations (`tod`, `tom`, `tmr`, `tomorow`, `mon`, `sept`, any 3+ letter prefix of a weekday/month)
+- [x] Absolute: `jan 27`, `27 jan`, `27/1`, `01/27/2023`, `2023-01-27`, `27.01.2023`, `27th` (date_format setting decides D/M vs M/D; impossible readings fall back to the other order)
+- [x] Relative: today/tomorrow/yesterday/tonight, `next week|month|year|<weekday>|workday`, `this/next weekend`, `later this week`, `someday`, `mid <month>`, `end of month|week|year|<month>`, `in N days/weeks/months/hours`, `+N days`, `-N days`, `N days from now`
+- [x] Ordinals: `3rd friday jan`, `last fri of march`, `first day`, `last workday`, `first workday of february`
+- [x] Offsets: `50 days before new year's eve`, `6 weeks before 21 Jul`, `28 days after 21 July`
+- [x] Times: `at 10`, `16:00`, `7pm`, `7:30 pm`, `noon`, `midnight`, `morning/afternoon/evening/night`, `tom morning`; a bare time rolls to tomorrow once passed; `1300` rejected
+- [x] Holidays (new year's day/eve, valentine's, halloween, christmas/eve) — `HOLIDAYS` in `lexicon.ts`
+- [x] `no date` / `no due date`
+- [x] `findDate`/`findDue` return the matched character range for highlighting; masked ranges (MASK char) are never crossed
+- [x] Table-driven tests with a fixed "now" in New York, plus Tokyo/Berlin, settings variants and DST (spring-forward and fall-back)
+- Decisions: a bare weekday includes today (`wed` on a Wednesday = today); `next <weekday>` is strictly after today; dates without a year roll to the next occurrence
 
 ### 2b. Recurrence engine
 
-- [ ] Grammar → internal rule AST (don't serialize to RRULE; keep the original `string` as source of truth, AST cached)
-- [ ] `every day/weekday/workday/week/month/year/quarter/hour`, `daily…yearly`
-- [ ] Intervals `every N <unit>`, `every other <unit|weekday>` (other-fri starts on the 2nd Friday)
-- [ ] Lists: weekdays `every mon, fri`, month days `every 2, 15, 27`, dates `every 14 jan, 14 apr`, ordinals `every 1st wed jan, 3rd thu jul`, workdays `every 15th workday, last workday`
-- [ ] Times incl. `every 12 hours starting at 9pm`, `every mon, fri at 20:00`
-- [ ] Bounds: `starting/from`, `ending/until` (inclusive), `for N weeks`
-- [ ] `every!` (from completion), `after N days` → `every! N days`
-- [ ] `nextOccurrence(rule, scheduledDate, completedAt, now)` with "must be in the future" skip-forward and weekday snap
-- [ ] Postpone = next future occurrence; single-occurrence reschedule semantics (absolute rules snap back, relative rules re-anchor)
-- [ ] `occurrencesBetween(rule, from, to)` for Upcoming/Calendar "future occurrences" and iCal
-- [ ] Optional reset of sub-tasks on recurring completion
-- [ ] Improvement over original (optional): `every day except sat`, mixed times per weekday
-- [ ] 300+ tests including month-end (31st → Feb), leap years, DST, workday math
+- [x] Grammar → rule AST (`RecurrenceRule`); `due.string` stays the source of truth and is re-parsed on completion
+- [x] `every day/weekday/workday/weekend/week/month/year/quarter/hour`, `daily…yearly`, `fortnightly`, `every morning`, `every 5pm`
+- [x] Intervals `every N <unit>`, `every other <unit|weekday>` (other-fri starts on the 2nd Friday), `every 3 workdays`
+- [x] Lists: `every mon, fri`, `every 2, 15, 27`, `every 14 jan, 14 apr`, `every 1st wed jan, 3rd thu jul`, `every 15th workday, last workday`, `every last day`
+- [x] Times incl. `every 12 hours starting at 9pm`, `every mon, fri at 20:00`
+- [x] Bounds: `starting/from`, `ending/until` (inclusive), `for N weeks`; relative bounds are rewritten to absolute dates in the stored string (`every day for 3 weeks` → `every day until 2026-12-29`)
+- [x] `every!` (from completion), `after N days` → from completion
+- [x] `nextOccurrence(rule, current, completedAt)`: always in the future (overdue daily → today; timed → after now), weekday rules snap
+- [x] Single-occurrence reschedules fall out naturally: pattern rules snap back, interval rules re-anchor on the moved date
+- [x] `occurrencesBetween(rule, current, from, to)` for Upcoming/Calendar/iCal
+- [x] Reset of sub-tasks on recurring completion: setting `resetSubtasksOnRecur` (default on)
+- [x] Improvement: `every day except sat, sun`. Not done: mixed times per weekday
+- [x] Tests for month-end clamping (31st → Feb 28 → Mar 31), leap years, fixed-zone dues across DST, workday math, days-off settings
+- Known limits: `every month` from the 31st drifts to the 28th after February (same as the original); `starting dec 1` without a year means the next Dec 1
 
 ### 2c. Quick Add parser
 
-- [ ] Extract tokens from a single line: date/recurrence, `{deadline}`, `#project`, `/section`, `%label`/`@label`, `p1–p4`, `!reminder…`, `for 45m` / `from 9:00 to 10:00` duration
-- [ ] Escaping / ignoring tokens inside URLs and code spans
-- [ ] Multi-word project/section/label names resolved against existing names (longest match), create-if-missing flag
-- [ ] Reminder shortcut grammar (`!30m`, `!1hb`, `!0mb`, `!later`, `!6pm`, `!tmr 3pm`, `!every sat 9am`, multiple)
-- [ ] `* ` prefix ⇒ uncompletable
-- [ ] Output: clean content + structured fields + highlight ranges for the editor
+- [x] Extracts date/recurrence, `{deadline}`, `#project`, `/section`, `%label`/`@label`, `p1–p4`, `!reminder…`, `for 45m` / `for 1h 30m` / `for 3 days`, `from 9:00 to 10:00` / `9:30-10:00` (sets start time + duration)
+- [x] Leaves URLs, code spans, markdown links and email addresses alone; `ignore` ranges for un-highlighted text; smart dates can be off
+- [x] Multi-word project/section/label names matched against existing ones (longest, case-insensitive); unknown names come back with `id: null`
+- [x] Reminder grammar (`!30m`, `!2h30m`, `!1hb`, `!1h before`, `!0mb`, `!later`, `!6pm`, `!tmr 3pm`, `!tomorrow` (9am), `!every sat 9am`, `!every 2 hours`, several at once)
+- [x] `* ` prefix ⇒ `uncompletable`
+- [x] Output: clean content + fields + highlight ranges
 
 ### 2d. Filter query engine
 
-- [ ] Lexer/parser for `| & ! ( ) ,`, `\` escapes, `*` wildcards, case-insensitive keywords
-- [ ] Predicates: today, tomorrow, overdue/od, no date, no time, no deadline, recurring, subtask, no labels, view all, uncompletable, `search:`, p1–p4/`No priority`
-- [ ] Scopes: `#`, `##`, `/`, `!/*`, `%`/`@`, wildcards
-- [ ] Date family: `date:`, `date before:/after:`, `due…` (fallback to deadline), `deadline…`, `created…`; values via 2a parser incl. `+4 hours`, `-3 days`, `next 5 days`, `first day`
-- [ ] Comma ⇒ multiple result groups shown as separate lists
-- [ ] Friendly error messages with position for the filter editor
-- [ ] Improvements: store resolved IDs alongside names so renames don't break filters; optionally support `completed`/`duration` keywords
-- [ ] Tests mirroring every documented example
+- [x] Lexer/parser for `| & ! ( ) ,`, `\` escapes (incl. literal `\*`), `*` wildcards, case-insensitive keywords; `&` binds tighter than `|`
+- [x] Predicates: today, tomorrow, yesterday, overdue/od, no date, no time, no deadline, recurring, subtask, no labels, view all, uncompletable, `search:` (content + description), p1–p4/`no priority`
+- [x] Scopes: `#`, `##`, `/`, `/*`, `!/*`, `%`/`@`, wildcards
+- [x] Dates: `date:`, `date before:/after:`, `due…` (falls back to deadline), `deadline…`, `created…` (past dates), bare dates/weekdays, `3 days`, `next 7 days`, `-3 days`, `+4 hours`
+- [x] Comma ⇒ separate result groups (`runFilter` returns one list per group)
+- [x] `FilterSyntaxError` with message, position and length
+- [ ] Improvement still open: store resolved IDs next to names so renames don't break saved filters (needs the Phase 8 filter editor); `completed`/`duration` keywords
 
 ### 2e. Ordering
 
-- [ ] Fractional indexing (`order_key`) for tasks/sections/projects/labels/filters; separate day-order keys for Today/Upcoming
+- [x] Fractional indexing (`order_key`, `day_order_key`) — done in Phase 1 (`packages/core/src/order.ts`)
 
 ## Phase 3 — Client data layer (offline-first)
 

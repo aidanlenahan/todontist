@@ -1,4 +1,5 @@
 import type { ActivityEventType, ActivityObjectType, Due } from '@todontist/core';
+import { settingsSchema, type Settings } from '@todontist/sync';
 import type { Store } from '../db/store.js';
 
 export interface ActivityInput {
@@ -11,23 +12,33 @@ export interface ActivityInput {
 }
 
 /**
- * Computes the next due for a recurring task when it is checked off.
- * Provided by the recurrence engine (Phase 2); until then task_close on a recurring task fails.
+ * Computes the next due for a recurring task checked off at `completedAt`; null when the rule has ended.
+ * The server's default reads the owner's time zone and days off (see sync/recurrence.ts).
  */
-export type NextOccurrence = (due: Due, completedAt: string) => Due | null;
+export type NextOccurrence = (due: Due, completedAt: string, settings: Settings) => Due | null;
 
 export interface CommandContext {
   store: Store;
   now: string;
-  nextOccurrence: NextOccurrence | undefined;
+  nextOccurrence: NextOccurrence;
+  /** The owner's settings (read once per command). */
+  settings(): Settings;
   log(event: ActivityInput): void;
 }
 
-export function createContext(store: Store, nextOccurrence?: NextOccurrence): CommandContext {
+export function readSettings(store: Store): Settings {
+  const row = store.stmt('SELECT data FROM settings WHERE owner_id = ?').get(store.ownerId) as
+    { data: string } | undefined;
+  return settingsSchema.parse(row ? JSON.parse(row.data) : {});
+}
+
+export function createContext(store: Store, nextOccurrence: NextOccurrence): CommandContext {
+  let settings: Settings | undefined;
   return {
     store,
     now: store.now,
     nextOccurrence,
+    settings: () => (settings ??= readSettings(store)),
     log(e) {
       store
         .stmt(

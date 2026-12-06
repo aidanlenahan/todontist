@@ -181,10 +181,54 @@ describe('tasks', () => {
 describe('recurring tasks', () => {
   const weekly = due('2026-12-07', { string: 'every monday', isRecurring: true });
 
-  it('task_close needs the recurrence engine (Phase 2)', () => {
-    const { ok, fail } = setup();
+  it('task_close advances to the next occurrence with the built-in engine', () => {
+    // Wednesday 2026-12-09, 10:30 in New York
+    const { ok, task } = setup({ clock: () => new Date('2026-12-09T15:30:00Z') });
+    ok('settings_update', { timezone: 'America/New_York' });
     const id = ok('task_add', { content: 'standup', due: weekly });
-    expect(fail('task_close', { id })).toMatchObject({ errorTag: 'NOT_IMPLEMENTED', httpCode: 501 });
+    ok('task_close', { id });
+    expect(task(id).checked).toBe(0);
+    expect(JSON.parse(task(id).due as string)).toMatchObject({ date: '2026-12-14', string: 'every monday' });
+
+    const daily = ok('task_add', {
+      content: 'pills',
+      due: due('2026-12-09T09:00:00', { string: 'every day at 9am', isRecurring: true }),
+    });
+    ok('task_close', { id: daily });
+    expect(JSON.parse(task(daily).due as string).date).toBe('2026-12-10T09:00:00');
+  });
+
+  it('task_close resets sub-tasks unless the setting is off', () => {
+    const { ok, task } = setup({ clock: () => new Date('2026-12-09T15:30:00Z') });
+    const id = ok('task_add', { content: 'routine', due: weekly });
+    const step = ok('task_add', { content: 'step', parentId: id });
+    ok('task_complete', { id: step });
+    ok('task_close', { id });
+    expect(task(step).checked).toBe(0);
+
+    ok('settings_update', { resetSubtasksOnRecur: false });
+    ok('task_complete', { id: step });
+    ok('task_close', { id });
+    expect(task(step).checked).toBe(1);
+  });
+
+  it('task_close ends a recurrence whose end date has passed', () => {
+    const { ok, task } = setup({ clock: () => new Date('2026-12-10T15:30:00Z') });
+    const id = ok('task_add', {
+      content: 'course',
+      due: due('2026-12-10', { string: 'every day until 2026-12-10', isRecurring: true }),
+    });
+    ok('task_close', { id });
+    expect(task(id).checked).toBe(1);
+  });
+
+  it('task_close rejects an unparseable recurring string', () => {
+    const { ok, fail } = setup();
+    const id = ok('task_add', {
+      content: 'odd',
+      due: due('2026-12-10', { string: 'whenever', isRecurring: true }),
+    });
+    expect(fail('task_close', { id })).toMatchObject({ errorTag: 'INVALID_ARGUMENT_VALUE' });
   });
 
   it('task_close advances to the next occurrence when an engine is plugged in', () => {

@@ -1,5 +1,5 @@
 import { ulid, type Comment, type Project, type Reminder, type Task } from '@todontist/core';
-import { applySettingsPatch, settingsSchema } from '@todontist/sync';
+import { applySettingsPatch } from '@todontist/sync';
 import { SyncError } from '../errors.js';
 import type { Handlers } from './types.js';
 
@@ -109,10 +109,7 @@ export const miscHandlers: Handlers<Commands> = {
 
   settings_update(ctx, patch) {
     const { store } = ctx;
-    const row = store.stmt('SELECT data FROM settings WHERE owner_id = ?').get(store.ownerId) as
-      { data: string } | undefined;
-    const current = settingsSchema.parse(row ? JSON.parse(row.data) : {});
-    const next = applySettingsPatch(current, patch);
+    const next = applySettingsPatch(ctx.settings(), patch);
     store
       .stmt(
         `INSERT INTO settings (owner_id, data, updated_at, seq) VALUES (?, ?, ?, ?)
