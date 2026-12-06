@@ -1,15 +1,8 @@
-/**
- * Thrown when Cloudflare Access has expired the session: Access answers API calls with a
- * redirect to its login page, which a fetch cannot follow. The UI then asks for a top-level
- * reload so Access can sign the user in again. Queued work must survive this (Phase 3).
- */
-export class AccessSessionExpiredError extends Error {
-  constructor() {
-    super('Cloudflare Access session expired');
-    this.name = 'AccessSessionExpiredError';
-  }
-}
+import { AccessSessionExpiredError } from '@todontist/client';
 
+export { AccessSessionExpiredError };
+
+/** Plain JSON GET/POST to the API for things outside the sync protocol (uploads, history). */
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api/v1${path}`, {
     ...init,

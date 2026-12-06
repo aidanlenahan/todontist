@@ -11,3 +11,12 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 );
+
+// The service worker only exists in production builds (vite-plugin-pwa, injectManifest).
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/sw.js')
+      .catch((e: unknown) => console.warn('Service worker failed', e));
+  });
+}

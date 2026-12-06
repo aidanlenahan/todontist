@@ -33,3 +33,91 @@ body {
 h1 {
   color: var(--accent);
 }
+
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.sync,
+.muted {
+  opacity: 0.7;
+  font-size: 0.875rem;
+}
+
+button.link {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+
+.banner {
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.quick-add {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.quick-add input {
+  flex: 1;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.tasks {
+  list-style: none;
+  padding: 0;
+}
+
+.tasks li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+}
+
+.tasks .content {
+  flex: 1;
+}
+
+.tasks .due {
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+
+.tasks .p1 input {
+  accent-color: #d1453b;
+}
+
+.toast {
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--fg);
+  color: var(--bg);
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  display: flex;
+  gap: 1rem;
+}
+
+.toast button {
+  background: none;
+  border: none;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

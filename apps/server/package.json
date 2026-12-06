@@ -19,6 +19,7 @@
     "zod": "^3.23.0"
   },
   "devDependencies": {
+    "@todontist/client": "workspace:*",
     "@todontist/core": "workspace:*",
     "@todontist/sync": "workspace:*",
     "@types/better-sqlite3": "^7.6.12",

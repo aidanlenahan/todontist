@@ -1,0 +1,22 @@
+{
+  "name": "@todontist/client",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./dexie": "./src/dexie.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@todontist/core": "workspace:*",
+    "@todontist/sync": "workspace:*",
+    "dexie": "^4.0.10"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.0.0"
+  }
+}

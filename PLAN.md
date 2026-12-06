@@ -151,14 +151,18 @@ The server now advances recurring tasks itself (`apps/server/src/sync/recurrence
 
 ## Phase 3 — Client data layer (offline-first)
 
-- [ ] Dexie schema mirroring server tables + `pending_commands` queue + `meta(sync_token)`
-- [ ] Optimistic apply: every UI action = command(s) applied locally (via the same reducer code as server where possible) then queued
-- [ ] Sync loop: on start, on SSE ping, on focus/online, every N s while visible; batch ≤100 commands; rebase local pending changes on top of server state; temp_id → real id remapping in store + URLs
-- [ ] Workbox Background Sync to flush queue when the PWA was closed (Android/desktop; iOS best-effort)
-- [ ] Conflict policy: last-writer-wins per field (single user ⇒ rare); log conflicts
-- [ ] Access-expiry detection & re-auth flow (see Phase 0)
-- [ ] Undo stack: inverse commands for complete, delete (soft, 10 s grace), move, reschedule, reorder (toast with Undo + `Ctrl+Z`)
-- [ ] Derived selectors: Today, Overdue, Upcoming by day, project tree, label lists, filter results (memoized), counts for sidebar
+Done 2026-12-06 (39 new tests; 524 in the repo). Code: `packages/client` (state, reducer, Dexie persistence,
+transport, sync client, undo, selectors, background flush); wired into `apps/web/src/data.ts` and `sw.ts`.
+The UI is still a placeholder screen (Quick Add + Today list); Phase 4 builds the real shell.
+
+- [x] Dexie schema mirroring server tables + `pending` queue + `idMap` + `meta` (sync token, settings, failures)
+- [x] Optimistic apply: a client reducer mirrors the server's command rules; the UI shows server state + pending commands, rebased after every response (project/section `*_duplicate` only take effect once the server answers)
+- [x] Sync loop: on start, SSE `sync` event, focus/online/visible, every 60 s; batches ≤100; rebase; temp id → real id remapping in the queue, store and URL; backoff on network errors; a refused batch is retried one command at a time so only the bad command fails
+- [x] Background Sync (`todontist-sync` tag) flushes the queue from the service worker when no window is open (Chromium only; elsewhere the queue goes next time the app opens)
+- [x] Conflict policy: last writer wins on the server; commands the server refuses are rolled back locally and listed in a failures banner
+- [x] Access-expiry detection & re-auth flow: queue kept, "Sign in again" navigates to `/?reauth=…` (bypasses the service worker)
+- [x] Undo stack: queued commands are dropped, sent ones get inverse commands (complete, update/reschedule, move, archive, settings…); deletes are held 10 s so they can be undone; toast with Undo + `Ctrl+Z`
+- [x] Derived selectors: Today/Overdue, Upcoming by day (with recurring occurrences), project tree, task tree, project view with sections, labels, filter results, sidebar counts (all memoized)
 
 ## Phase 4 — App shell & navigation (web)
 
@@ -257,7 +261,7 @@ The server now advances recurring tasks itself (`apps/server/src/sync/recurrence
 ## Phase 14 — PWA specifics
 
 - [ ] Manifest: name, icons (maskable), theme colors, `display: standalone`, shortcuts (Quick add, Today, Upcoming), `share_target` (share text/URL from phone → new task)
-- [ ] Service worker: precache shell, runtime cache for attachments, offline fallback, update prompt ("New version — reload")
+- [ ] Service worker: [x] precache shell + navigation fallback (Phase 3), [ ] runtime cache for attachments, [ ] update prompt ("New version — reload")
 - [ ] Install prompts / instructions (Android, iOS, desktop Chrome/Edge)
 - [ ] Mobile UX: swipe right = complete, swipe left = schedule, long-press = multi-select, pull-to-refresh, bottom-sheet task detail, FAB quick add, safe-area insets
 - [ ] App badge (Badging API) with today/overdue count
