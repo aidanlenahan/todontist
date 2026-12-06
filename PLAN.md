@@ -59,41 +59,35 @@ Code side done 2026-12-06; the infrastructure steps are yours to run, following 
 
 ## Phase 1 — Data model & sync protocol (server)
 
-- [ ] Schema (Drizzle/SQLite), all IDs = ULID strings, all rows have `updated_at`, `deleted_at` (soft delete), `version`:
-  - [ ] `projects` (name, color, icon, description, parent_id, child_order, is_inbox, is_favorite, is_archived, is_collapsed, view_style)
-  - [ ] `sections` (project_id, name, description, section_order, is_collapsed, is_archived)
-  - [ ] `tasks` (content, description, project_id, section_id, parent_id, child_order/order_key, day_order, priority 1–4, labels JSON, due JSON {date, timezone, string, lang, is_recurring}, deadline JSON, duration JSON, is_collapsed, checked, completed_at, added_at)
-  - [ ] `labels` (name unique, color, item_order, is_favorite)
-  - [ ] `filters` (name, query, color, item_order, is_favorite, description)
-  - [ ] `reminders` (task_id, type absolute|relative, due JSON, minute_offset, is_urgent, fired_at)
-  - [ ] `comments` (task_id | project_id, content, attachment JSON, posted_at)
-  - [ ] `attachments` (file on disk under `/srv/app/uploads`, mime, size, sha256)
-  - [ ] `completed_occurrences` (task_id, completed_at, snapshot JSON) — so recurring completions are logged
-  - [ ] `activity_log` (object_type, object_id, event_type, parent_project_id, parent_item_id, extra_data JSON, event_date)
-  - [ ] `view_options` (view key → layout, grouping, sorting, direction, show_completed, calendar mode, coloring)
-  - [ ] `user_settings` (single row: timezone, date_format, time_format, start_day, next_week_day, weekend_day, home_view, theme, auto_reminder, smart_date, goals, karma toggles, days_off, vacation, sidebar config, quick-add chips)
-  - [ ] `push_subscriptions`, `ical_tokens`, `api_tokens`, `stats_daily` (karma/goal snapshots), `templates`
-  - [ ] `sync_log` (monotonic seq per change) + `processed_commands` (uuid, result, created_at; prune > 14 days)
-- [ ] Seed: Inbox project + default settings on first boot
-- [ ] **Sync endpoint** `POST /api/sync`:
-  - [ ] Read: `sync_token="*"` → full state; otherwise changes since seq; `resource_types` filter
-  - [ ] Write: ≤100 `commands` in order; per-command `sync_status` (ok | error obj); `temp_id_mapping`; non-transactional across commands, transactional per command
-  - [ ] Idempotency: skip already-processed `uuid` ⇒ "ok" + still return temp_id mapping
-  - [ ] Error tags: INVALID_ARGUMENT_VALUE, ITEM_NOT_FOUND, LIMIT_EXCEEDED, etc.
-- [ ] Commands (mirror the reference API so the mental model is familiar):
-  - [ ] `item_add`, `item_update`, `item_move`, `item_delete`, `item_complete`, `item_uncomplete`, `item_close`, `item_update_date_complete`, `item_reorder` (order_key), `item_update_day_orders`, `item_duplicate`
-  - [ ] `project_add/update/move/reorder/archive/unarchive/delete/duplicate`
-  - [ ] `section_add/update/move/reorder/archive/unarchive/delete/duplicate`
-  - [ ] `label_add/update/delete/update_orders`, `label_rename` (renames on all tasks)
-  - [ ] `filter_add/update/delete/update_orders`
-  - [ ] `reminder_add/update/delete`, `note_add/update/delete`, `project_note_*`
-  - [ ] `user_settings_update`, `view_options_set`
-- [ ] Business rules server-side: nesting limits (4 sub-task levels, 3 project levels, 20 sections), complete parent ⇒ complete children, uncomplete child ⇒ uncomplete ancestors, delete cascade, uncompleted task → end of list, Inbox undeletable
-- [ ] Activity log written for every mutating command (with old/new values in `extra_data`)
-- [ ] REST convenience API (`/api/v1/tasks`, `/projects`, …) for scripts/integrations + personal API token (bypass Access via service token)
-- [ ] SSE `/api/events` → emits `{seq}` on change
-- [ ] Attachments: `POST /api/uploads` (multipart, size cap e.g. 100 MB, mime sniffing), served with `Content-Disposition` and auth
-- [ ] Unit tests for every command + rule; property test that replaying commands twice is idempotent
+Done 2026-12-06 (73 tests). Notes on what changed from the original plan:
+SQLite through better-sqlite3 with hand-written SQL migrations (no Drizzle); camelCase on the wire;
+commands named `task_*` instead of `item_*`; reordering is an `orderKey` field on `*_update` instead of separate reorder commands.
+
+- [x] Schema (`apps/server/src/db/migrations.ts`): ULID ids, `owner_id` on every row, `created_at`/`updated_at`/`deleted_at` (soft delete), `seq` change counter
+  - [x] `projects`, `sections`, `tasks` (fractional `order_key` + `day_order_key`), `labels`, `filters`, `reminders`, `comments`, `uploads`, `completed_occurrences`, `activity`, `view_options`, `settings`, `processed_commands`, `temp_ids`
+  - [ ] Later phases: `push_subscriptions` (9), `ical_tokens` (15), `api_tokens` (12), `stats_daily` (13), `templates` (8)
+- [x] Seed: Inbox project + default settings on first boot
+- [x] **Sync endpoint** `POST /api/v1/sync`:
+  - [x] Read: `syncToken="*"` → full state (active tasks only); otherwise changes since the token, deletions included; `resourceTypes` filter; unknown/future tokens fall back to a full sync
+  - [x] Write: ≤100 `commands` in order; per-command `syncStatus`; `tempIdMapping` (also across requests); each command its own transaction
+  - [x] Idempotency: replayed `uuid` ⇒ "ok" + temp id mapping; bookkeeping pruned after 14 days
+  - [x] Error tags: INVALID_ARGUMENT_VALUE, INVALID_COMMAND, NOT_FOUND, LIMIT_EXCEEDED, FORBIDDEN_OPERATION, NOT_IMPLEMENTED, INTERNAL_ERROR
+- [x] Commands (shared zod schemas in `packages/sync`):
+  - [x] `task_add/update/move/delete/complete/uncomplete/close/complete_occurrence/duplicate`
+  - [x] `project_add/update/move/archive/unarchive/delete/duplicate`
+  - [x] `section_add/update/move/archive/unarchive/delete/duplicate`
+  - [x] `label_add/update/delete` (rename propagates to tasks), `filter_add/update/delete`
+  - [x] `reminder_add/update/delete`, `comment_add/update/delete` (task or project)
+  - [x] `settings_update` (nested groups merged), `view_options_set/delete`
+- [x] Business rules: 4 sub-task levels, 3 project levels, 20 sections, 300 active tasks/projects; complete parent ⇒ children; uncomplete child ⇒ ancestors (to end of list); delete cascades; Inbox can't be deleted/archived/moved/renamed; uncompletable `* ` tasks; auto-reminder for timed tasks; unknown labels auto-created
+- [ ] `task_close` on recurring tasks waits for the Phase 2 recurrence engine (returns NOT_IMPLEMENTED; `task_complete_occurrence` works now)
+- [x] Activity log for every mutating command with old/new values; `GET /api/v1/activity` (cursor pages)
+- [x] Completion history `GET /api/v1/tasks/completed` + completed task objects `GET /api/v1/tasks/completed/objects`
+- [ ] REST convenience API + personal API tokens → moved to Phase 15 (integrations)
+- [x] SSE `GET /api/v1/events` → `sync` event with the new seq on every change, pings every 25 s
+- [x] Attachments: `POST /api/v1/uploads` (100 MB cap), served with sandbox CSP; only images/PDF/audio/video/plain text inline, everything else downloads
+- [x] Nightly SQLite backup in-app (`DATA_DIR/backups`, keep 21) — [ ] Litestream → R2 still to do
+- [x] Unit tests for every command and rule, plus a replay-twice idempotency test
 
 ## Phase 2 — Core engines (`packages/core`, pure TS, heavily tested)
 

@@ -97,9 +97,73 @@ export interface Filter extends Owned {
   isFavorite: boolean;
 }
 
+export interface Reminder extends Owned {
+  taskId: Id;
+  /** absolute: fires at `due`; relative: fires `minuteOffset` minutes before the task's due time */
+  type: 'absolute' | 'relative';
+  due: Due | null;
+  minuteOffset: number | null;
+  isUrgent: boolean;
+}
+
+export interface Attachment {
+  uploadId: Id;
+  fileName: string;
+  fileType: string;
+  fileSize: number;
+  url: string;
+}
+
+export interface Comment extends Owned {
+  /** Exactly one of taskId / projectId is set. */
+  taskId: Id | null;
+  projectId: Id | null;
+  content: string;
+  attachment: Attachment | null;
+}
+
+export interface ViewOptions {
+  id: Id;
+  ownerId: Id;
+  /** "today", "upcoming", "inbox", "project:<id>", "label:<name>", "filter:<id>", "search" */
+  viewKey: string;
+  options: Record<string, unknown>;
+  updatedAt: Timestamp;
+  deletedAt: Timestamp | null;
+}
+
+/** One row per completion; recurring tasks log one per occurrence. */
+export interface CompletedOccurrence {
+  id: Id;
+  ownerId: Id;
+  taskId: Id;
+  projectId: Id;
+  sectionId: Id | null;
+  content: string;
+  dueDate: string | null;
+  completedAt: Timestamp;
+}
+
+export type ActivityObjectType = 'task' | 'project' | 'section' | 'comment' | 'label' | 'filter' | 'reminder';
+export type ActivityEventType =
+  'added' | 'updated' | 'deleted' | 'completed' | 'uncompleted' | 'archived' | 'unarchived' | 'moved';
+
+export interface ActivityEvent {
+  id: number;
+  objectType: ActivityObjectType;
+  objectId: Id;
+  eventType: ActivityEventType;
+  parentProjectId: Id | null;
+  parentTaskId: Id | null;
+  extraData: Record<string, unknown> | null;
+  eventDate: Timestamp;
+}
+
 /** Limits from the reference app (Pro plan); enforced server-side. */
 export const LIMITS = {
+  /** Deepest allowed sub-task depth (root task = 0, so 4 indent levels). */
   maxSubtaskDepth: 4,
+  /** Deepest allowed sub-project depth (root project = 0, so 3 indent levels). */
   maxProjectDepth: 3,
   maxSectionsPerProject: 20,
   maxActiveProjects: 300,

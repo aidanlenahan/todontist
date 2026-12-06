@@ -6,26 +6,44 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { APP_NAME } from '@todontist/core';
 import { accessMiddleware, type AccessEnv, type AccessOptions } from './access.js';
 import type { Config } from './config.js';
+import { ensureOwner, openDatabase, type DB } from './db/database.js';
+import { ChangeHub, syncRoutes } from './routes/sync.js';
+import { uploadRoutes } from './routes/uploads.js';
+import { SyncEngine, type SyncEngineOptions } from './sync/engine.js';
 
 export const VERSION = process.env.APP_VERSION ?? 'dev';
 
-export function createApp(config: Config, overrides: Partial<AccessOptions> = {}) {
+export interface AppOptions {
+  access?: Partial<AccessOptions>;
+  /** Defaults to DATA_DIR/todontist.db */
+  db?: DB;
+  engine?: Omit<SyncEngineOptions, 'onChange'>;
+}
+
+export function createApp(config: Config, opts: AppOptions = {}) {
+  const db = opts.db ?? openDatabase(path.join(config.DATA_DIR, 'todontist.db'));
+  const ownerId = ensureOwner(db);
+  const hub = new ChangeHub();
+  const engine = new SyncEngine(db, ownerId, { ...opts.engine, onChange: (seq) => hub.publish(seq) });
+
   const app = new Hono<AccessEnv>();
 
-  app.use(
-    '*',
-    secureHeaders({
-      contentSecurityPolicy: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", 'data:', 'blob:'],
-        connectSrc: ["'self'"],
-        manifestSrc: ["'self'"],
-        workerSrc: ["'self'"],
-        frameAncestors: ["'none'"],
-      },
-    }),
+  // Uploaded files set their own sandboxing CSP; everything else gets the app's policy.
+  const uploadHeaders = secureHeaders();
+  const appHeaders = secureHeaders({
+    contentSecurityPolicy: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:', 'blob:'],
+      connectSrc: ["'self'"],
+      manifestSrc: ["'self'"],
+      workerSrc: ["'self'"],
+      frameAncestors: ["'none'"],
+    },
+  });
+  app.use('*', (c, next) =>
+    c.req.path.startsWith('/api/v1/uploads/') ? uploadHeaders(c, next) : appHeaders(c, next),
   );
 
   // Unauthenticated liveness probe for Docker; reveals nothing.
@@ -40,13 +58,15 @@ export function createApp(config: Config, overrides: Partial<AccessOptions> = {}
       allowedEmails: config.ACCESS_ALLOWED_EMAILS,
       allowedServiceTokens: config.ACCESS_ALLOWED_SERVICE_TOKENS,
       publicPaths: ['/healthz'],
-      ...overrides,
+      ...opts.access,
     }),
   );
 
   const api = new Hono<AccessEnv>();
   api.get('/version', (c) => c.json({ name: APP_NAME, version: VERSION }));
   api.get('/me', (c) => c.json({ identity: c.get('identity') }));
+  api.route('/', syncRoutes(db, engine, hub));
+  api.route('/', uploadRoutes(db, ownerId, config.DATA_DIR));
   api.all('*', (c) => c.json({ error: 'not_found' }, 404));
   app.route('/api/v1', api);
 
@@ -58,5 +78,5 @@ export function createApp(config: Config, overrides: Partial<AccessOptions> = {}
     app.get('*', serveStatic({ root, path: 'index.html' }));
   }
 
-  return app;
+  return Object.assign(app, { db, engine });
 }

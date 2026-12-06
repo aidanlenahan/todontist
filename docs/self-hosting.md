@@ -87,9 +87,28 @@ Clone again to `/srv/todontist-staging`, give it its own `.env` (second tunnel o
 
 ## 7. Backups
 
-Phase 1 adds the SQLite database under `deploy/data`. Planned: Litestream streaming to Cloudflare R2, plus a
-nightly `sqlite3 .backup` keeping 21 copies, with a documented restore drill. Until then, also take Proxmox
-snapshots or backups (`vzdump`) of the CT.
+Data lives in `deploy/data`: `todontist.db` (SQLite, WAL mode) and `uploads/`.
+
+- The app takes a consistent online backup once a day into `deploy/data/backups/todontist-YYYY-MM-DD.db`
+  and keeps the newest 21.
+- These backups sit on the same disk, so also back up the CT itself (Proxmox `vzdump` schedule) or copy
+  `deploy/data` off-box. Litestream streaming to Cloudflare R2 is planned.
+
+Restore:
+
+```bash
+cd /srv/todontist/deploy
+docker compose stop app
+cp data/todontist.db data/todontist.db.before-restore
+rm -f data/todontist.db-wal data/todontist.db-shm
+cp data/backups/todontist-2026-12-01.db data/todontist.db
+chown 1000:1000 data/todontist.db
+docker compose start app
+```
+
+A client whose sync token is ahead of the restored database falls back to a full sync automatically. To be
+sure every device sees the restored state, restore before making new changes, and force a full resync on each
+device (a "Resync everything" button is planned for Phase 3).
 
 ## Troubleshooting
 

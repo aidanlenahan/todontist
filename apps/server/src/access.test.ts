@@ -1,7 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload, type KeyLike } from 'jose';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
+import { openDatabase } from './db/database.js';
 
 const TEAM = 'example.cloudflareaccess.com';
 const AUD = 'test-aud-tag';
@@ -39,8 +43,9 @@ function app() {
     ACCESS_ALLOWED_EMAILS: 'Me@Example.com',
     ACCESS_ALLOWED_SERVICE_TOKENS: 'svc-client-id.access',
     STATIC_DIR: '/nonexistent',
+    DATA_DIR: mkdtempSync(path.join(tmpdir(), 'todontist-test-')),
   });
-  return createApp(config, { jwks });
+  return createApp(config, { access: { jwks }, db: openDatabase(':memory:') });
 }
 
 const me = (token?: string) =>
