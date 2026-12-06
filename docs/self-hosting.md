@@ -38,13 +38,13 @@ It installs Docker Engine + Compose, unattended security upgrades, log rotation 
 Zero Trust dashboard › **Networks › Tunnels › Create a tunnel** › _Cloudflared_ › name `todontist`.
 
 - Copy the token from the install command into `deploy/.env` as `TUNNEL_TOKEN` (don't run the install command; cloudflared runs in Compose).
-- **Public hostname**: `todo.alenahan.net` → Service `HTTP` → `app:3000`.
+- **Public hostname**: `todont.alenahan.net` → Service `HTTP` → `app:3000`.
 
 ## 4. Cloudflare Access application
 
 Zero Trust › **Access › Applications › Add › Self-hosted**:
 
-- Name `Todontist`, domain `todo.alenahan.net` (whole host).
+- Name `Todontist`, domain `todont.alenahan.net` (whole host).
 - **Session duration**: long (e.g. 1 month) so the installed PWA isn't sent back to the login page often.
 - **Identity providers**: enable your existing Google, GitHub and One-time PIN presets.
 - **Policy** `Owner` → Action _Allow_ → Include _Emails_: every address your three logins resolve to.
@@ -75,14 +75,14 @@ docker compose ps        # app should be "healthy", cloudflared "running"
 docker compose logs -f
 ```
 
-Open `https://todo.alenahan.net`: you should get the Access login, then see "Signed in as …".
+Open `https://todont.alenahan.net`: you should get the Access login, then see "Signed in as …".
 
 Update: `git pull && docker compose up -d --build`.
 
 ## 6. Staging (optional)
 
 Clone again to `/srv/todontist-staging`, give it its own `.env` (second tunnel or a second public hostname
-`todo-staging.alenahan.net` on the same tunnel pointing to `todontist-staging-app-1:3000`), then
+`todont-staging.alenahan.net` on the same tunnel pointing to `todontist-staging-app-1:3000`), then
 `docker compose -p todontist-staging up -d --build`.
 
 ## 7. Backups

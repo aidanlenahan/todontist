@@ -3,7 +3,7 @@
 Single user · desktop web app + installable PWA · one VM · Cloudflare Tunnel + Access in front.
 Behavior spec: [docs/feature-inventory.md](docs/feature-inventory.md).
 
-Name: **Todontist** · Host: **todo.alenahan.net** · License: **AGPL-3.0** (no Todoist logo/colors/copy/assets anywhere).
+Name: **Todontist** · Host: **todont.alenahan.net** · License: **AGPL-3.0** (no Todoist logo/colors/copy/assets anywhere).
 
 ### Decisions made (2026-12-06)
 
@@ -46,8 +46,8 @@ Code side done 2026-12-06; the infrastructure steps are yours to run, following 
 - [x] CI (GitHub Actions): format, lint, typecheck, unit, build, Docker image → GHCR (runs once pushed)
 - [x] LXC setup script (`deploy/lxc-setup.sh`: Docker, unattended-upgrades, log rotation) — [ ] **you**: create the CT (`nesting=1,keyctl=1`) and run it
 - [x] Compose stack: `app` (read-only, no host ports, non-root) + `cloudflared`, data volume
-- [ ] **you**: Cloudflare Tunnel `todontist`, public hostname `todo.alenahan.net` → `http://app:3000`
-- [ ] **you**: Cloudflare Access app on `todo.alenahan.net` with Google + GitHub + OTP, owner-only policy, long session
+- [ ] **you**: Cloudflare Tunnel `todontist`, public hostname `todont.alenahan.net` → `http://app:3000`
+- [ ] **you**: Cloudflare Access app on `todont.alenahan.net` with Google + GitHub + OTP, owner-only policy, long session
   - [x] Manifest uses `crossorigin="use-credentials"` (no bypass needed) — [ ] confirm PWA install works on iOS/Android behind Access
   - [ ] Path apps later: `/ical/*` bypass (secret token), `/api/inbound-email` service auth
   - [x] Server verifies the Access JWT (issuer, AUD, signature, expiry, allowed emails, service tokens) — 10 tests
@@ -55,7 +55,7 @@ Code side done 2026-12-06; the infrastructure steps are yours to run, following 
 - [x] Session-expiry detection in the client (`AccessSessionExpiredError` → "Sign in again") — queue persistence comes in Phase 3
 - [ ] Backups: Litestream → Cloudflare R2 + nightly `sqlite3 .backup`, keep 21, restore drill (Phase 1, once the DB exists)
 - [x] `/healthz` + Docker healthcheck — [ ] external uptime check (Uptime Kuma or Cloudflare health check)
-- [x] Staging instructions documented (`docker compose -p todontist-staging`, `todo-staging.alenahan.net`)
+- [x] Staging instructions documented (`docker compose -p todontist-staging`, `todont-staging.alenahan.net`)
 
 ## Phase 1 — Data model & sync protocol (server)
 
