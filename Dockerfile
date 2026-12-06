@@ -1,0 +1,38 @@
+# syntax=docker/dockerfile:1.7
+
+FROM node:22-bookworm-slim AS base
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+RUN corepack enable
+WORKDIR /repo
+
+FROM base AS build
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY apps/server/package.json apps/server/
+COPY apps/web/package.json apps/web/
+COPY packages/core/package.json packages/core/
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+COPY . .
+RUN pnpm build
+# Production-only node_modules for the server
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm --filter @todontist/server deploy --prod /out/server
+
+FROM node:22-bookworm-slim AS runtime
+ARG APP_VERSION=dev
+ENV NODE_ENV=production \
+    APP_VERSION=$APP_VERSION \
+    PORT=3000 \
+    DATA_DIR=/data \
+    STATIC_DIR=/app/public
+WORKDIR /app
+COPY --from=build /out/server/node_modules ./node_modules
+COPY --from=build /out/server/package.json ./package.json
+COPY --from=build /repo/apps/server/dist ./dist
+COPY --from=build /repo/apps/web/dist ./public
+RUN mkdir -p /data && chown node:node /data
+USER node
+VOLUME ["/data"]
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
+  CMD node -e "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "dist/index.js"]

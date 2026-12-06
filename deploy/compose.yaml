@@ -1,0 +1,42 @@
+# Production stack for the Proxmox LXC. See docs/self-hosting.md.
+#   cd /srv/todontist && docker compose up -d
+# For staging, copy this folder to /srv/todontist-staging with its own .env and run with
+#   docker compose -p todontist-staging up -d
+
+name: todontist
+
+services:
+  app:
+    image: ${TODONTIST_IMAGE:-todontist:local}
+    build:
+      context: ..
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      AUTH_MODE: access
+    volumes:
+      - ./data:/data
+    # No "ports:" on purpose: the app is reachable only through the tunnel on the internal network.
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [internal]
+    security_opt: [no-new-privileges:true]
+
+networks:
+  internal: {}

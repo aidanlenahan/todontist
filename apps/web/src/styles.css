@@ -1,0 +1,35 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f5f0;
+  --fg: #1f2421;
+  --accent: #2f6f5e;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161a18;
+    --fg: #e8ece9;
+    --accent: #6fbf9f;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+.shell {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: max(2rem, env(safe-area-inset-top)) 1.25rem 2rem;
+}
+
+h1 {
+  color: var(--accent);
+}
