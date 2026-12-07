@@ -214,17 +214,21 @@ Done 2026-12-07. Code: `apps/web/src/tasks/Scheduler.tsx`, `tasks/Reminders.tsx`
 
 ## Phase 7 — Views
 
-- [ ] **Inbox** (sections allowed)
-- [ ] **Today**: overdue group + bulk Reschedule, today list with manual day-order, drag-to-bottom postpone, completed toggle
-- [ ] **Upcoming**: sticky week strip (prev/next/today, day click scrolls), infinite day list up to 2 years, per-day add, drag between days, overdue on top with Reschedule, future recurring occurrences (calendar)
-- [ ] **Project**: sections with add-section hover line, section menu (rename, description, move, duplicate, copy link, archive, delete), collapsed sections, project header menu
-- [ ] **Label view** & **Filter view** (comma groups as separate lists)
-- [ ] **Display menu** per view: layout, grouping, sorting + direction, completed toggle, reset; persisted per view in `view_options`
-- [ ] **Board layout**: section columns, "No section" column, add per column, collapse column, drag cards/columns; board grouped by date/priority/label in Today/Upcoming/filters
-- [ ] **Calendar layout**: month / week / 3-day; all-day lane; time grid with drag-to-schedule, drag bottom edge for duration, click empty slot = quick add 30 min; "No date" sidebar; multi-select drag; coloring by priority/label/project; deadline chips; future occurrences toggle; Plan sidebar (overdue + unscheduled)
-- [ ] **Table layout** (columns: task, project, section, date, deadline, priority, labels, duration; sortable) — verify original's details first
-- [ ] **Completed / Activity**: completed tasks list with project/date filters, uncomplete; activity log with event type filter & date range
-- [ ] Print view (`Ctrl+P`) → clean list layout
+Done 2026-12-07. Code: `apps/web/src/views/` (`Layout.tsx`, `Board.tsx`, `Calendar.tsx`, `Table.tsx`, `DisplayMenu.tsx`, `arrange.ts`, `calmath.ts`, `options.ts`).
+
+- [x] **Inbox** (sections allowed)
+- [x] **Today**: overdue group + Reschedule (quick picks or a date), manual day order, drop zone "move to tomorrow" while dragging, completed toggle
+- [x] **Upcoming**: sticky week strip (start-of-week aware, prev/next/today, day click scrolls), day list loading more on scroll up to 2 years, per-day add, drag between days, overdue on top with Reschedule, future recurring occurrences
+- [x] **Project**: hover line to add a section between sections, section menu (rename, description, move to project, duplicate, copy link, archive, delete), collapsed sections, project header menu (add section, print, project actions)
+- [x] **Label view** & **Filter view** (comma groups as separate lists)
+- [x] **Display menu** per view: layout, grouping (date/deadline/priority/label/project/sections), sorting + direction, completed toggle, reset; saved in `view_options`
+- [x] **Board layout**: section columns, "No section" column, add per column, collapse column, drag cards (between and within columns, keyboard too) and section columns; columns by day/priority/label/date… in other views and groupings
+- [x] **Calendar layout**: month / week / 3 days; all-day lane; time grid with drag to move, bottom edge for duration, click empty slot = add 30 min task; Plan sidebar (overdue + no date, drop there to remove the date); multi-select drag; coloring by project/priority/label; deadline chips; occurrences toggle
+- [x] **Table layout** (task, project, section, date, deadline, priority, labels, duration; sortable headers; cells open pickers). Own design: the original's table details couldn't be checked.
+- [x] **Completed / Activity**: project / event / object filters plus date range; reopen
+- [x] Print view (`Ctrl+P`, or project menu → Print) → clean list layout
+
+Notes: calendar drag is pointer-only (touch taps open the task; reschedule from its menu).
 
 ## Phase 8 — Projects, sections, labels, filters management
 
