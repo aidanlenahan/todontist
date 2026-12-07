@@ -15,6 +15,10 @@ export interface QuickAddDefaults {
   dueDate?: string;
   /** Label to add (label views). */
   label?: string;
+  /** With dueDate: a time of day "HH:mm" (calendar slots). */
+  dueTime?: string;
+  /** Duration in minutes when the text names none (calendar slots). */
+  duration?: number;
 }
 
 const MOBILE = '(max-width: 767px)';

@@ -19,6 +19,7 @@ interface PromptRequest {
   label: string;
   initial: string;
   confirmLabel: string;
+  allowEmpty: boolean;
   resolve: (value: string | null) => void;
 }
 
@@ -55,6 +56,8 @@ export function promptDialog(opts: {
   label: string;
   initial?: string;
   confirmLabel?: string;
+  /** Accept an empty value (clearing a description); otherwise empty submits are ignored. */
+  allowEmpty?: boolean;
 }): Promise<string | null> {
   cancelCurrent();
   return new Promise((resolve) =>
@@ -64,6 +67,7 @@ export function promptDialog(opts: {
       label: opts.label,
       initial: opts.initial ?? '',
       confirmLabel: opts.confirmLabel ?? 'Save',
+      allowEmpty: opts.allowEmpty ?? false,
       resolve,
     }),
   );
@@ -91,7 +95,7 @@ function DialogView({ req }: { req: Request }) {
   const finish = (ok: boolean) => {
     set(null);
     if (req.kind === 'confirm') req.resolve(ok);
-    else req.resolve(ok && value.trim() ? value.trim() : null);
+    else req.resolve(ok && (value.trim() || req.allowEmpty) ? value.trim() : null);
   };
 
   return (
@@ -108,7 +112,12 @@ function DialogView({ req }: { req: Request }) {
         {req.kind === 'prompt' && (
           <label className="field">
             <span>{req.label}</span>
-            <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} maxLength={120} />
+            <input
+              autoFocus
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              maxLength={req.allowEmpty ? 2000 : 120}
+            />
           </label>
         )}
         <div className="dialog-actions">
@@ -119,7 +128,7 @@ function DialogView({ req }: { req: Request }) {
             type="submit"
             className={`btn ${req.kind === 'confirm' && req.danger ? 'btn-danger' : 'btn-primary'}`}
             autoFocus={req.kind === 'confirm'}
-            disabled={req.kind === 'prompt' && !value.trim()}
+            disabled={req.kind === 'prompt' && !value.trim() && !req.allowEmpty}
           >
             {req.confirmLabel}
           </button>

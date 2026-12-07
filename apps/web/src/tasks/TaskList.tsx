@@ -8,6 +8,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import {
+  compareKeys,
   isUncompletable,
   keyAfter,
   keyBefore,
@@ -19,7 +20,15 @@ import {
   type Task,
 } from '@todontist/core';
 import type { NewCommand } from '@todontist/client';
-import { completeTasks, moveTasks, run, state, subtreeHeight, toggleCollapsed } from '../actions.js';
+import {
+  completeTasks,
+  copyText,
+  moveTasks,
+  run,
+  state,
+  subtreeHeight,
+  toggleCollapsed,
+} from '../actions.js';
 import { client, useData, useNow } from '../data.js';
 import {
   INDENT_PX,
@@ -31,7 +40,7 @@ import {
   type Projection,
 } from '../dnd.js';
 import { plainText } from '../markdown.js';
-import { openTask } from '../router.js';
+import { absoluteUrl, openTask } from '../router.js';
 import {
   focusTask,
   getSelection,
@@ -46,6 +55,8 @@ import { Icon } from '../ui/icons.js';
 import { Menu, useAnchor, type MenuEntry } from '../ui/popover.js';
 import { showToast } from '../ui/toast.js';
 import type { QuickAddDefaults } from '../ui-state.js';
+import type { DropTarget } from '../views/arrange.js';
+import { dropCommands, sameTarget } from '../views/drop.js';
 import { addCommands } from './add.js';
 import { taskCounts } from './counts.js';
 import { addFileTasks, addLines } from './QuickAddModal.js';
@@ -73,6 +84,8 @@ export interface TaskGroup {
   tasks: ListNode[];
   /** Where "Add task" in this group puts the new task. */
   addDefaults?: QuickAddDefaults;
+  /** What a task dropped into this group from another group gets (a date, a priority…). */
+  drop?: DropTarget | null;
 }
 
 /**
@@ -246,8 +259,23 @@ export function TaskList({
   // A leading group without a header and without rows (e.g. a project with tasks only in sections).
   const lead = visibleGroups[0];
   if (lead && !rows.some((r) => r.group === lead)) out.push(groupEnd(lead));
+  const sectionLines = mode === 'project' && !rootParentId && !drag.activeId;
+  const projectId = visibleGroups[0]?.addDefaults?.projectId;
+  const sectionLine = (before: Section | null, after: Section | null) =>
+    sectionLines && projectId ? (
+      <AddSectionLine
+        key={`addsec:${before?.id ?? 'start'}`}
+        projectId={projectId}
+        before={before}
+        after={after}
+      />
+    ) : null;
   rows.forEach((r, i) => {
     if (pos && pos.index === i) out.push(editor(pos.group, pos.depth));
+    if (r.type === 'header' && r.group.section) {
+      const gi = visibleGroups.indexOf(r.group);
+      out.push(sectionLine(visibleGroups[gi - 1]?.section ?? null, r.group.section));
+    }
     if (r.type === 'header') out.push(<GroupHeader key={r.id} row={r} listId={listId} rows={rows} />);
     else {
       const depth = proj && proj.activeId === r.id ? proj.projection.depth : r.depth;
@@ -257,12 +285,17 @@ export function TaskList({
     if (!next || next.group !== r.group) out.push(groupEnd(r.group));
   });
 
+  const lastSection = visibleGroups.at(-1)?.section;
+  if (lastSection) out.push(sectionLine(lastSection, null));
+
   return (
     <div className="task-list" data-list-id={listId} data-can-add={canAdd ? '' : undefined}>
       <SortableContext
         id={listId}
         items={rows.map((r) => r.id)}
-        strategy={mode === 'static' ? () => null : verticalListSortingStrategy}
+        strategy={
+          mode === 'static' && !visibleGroups.some((g) => g.drop) ? () => null : verticalListSortingStrategy
+        }
       >
         <ul className="tasks" role="tree" aria-label="Tasks" aria-multiselectable="true">
           {out}
@@ -317,11 +350,30 @@ function onDrop(
   const id = realId(rowId);
   const s = state();
   const t = s.tasks[id];
-  if (!t || ctx.mode === 'static') return;
+  if (!t) return;
+
+  // Rows before the first header belong to the first group; header group ids are section ids or keys.
+  const toGroup =
+    p.group === null ? ctx.groups[0] : ctx.groups.find((g) => (g.section?.id ?? g.key) === p.group);
+  const fromGroup = ctx.groups.find((g) => g.tasks.some((n) => n.task.id === id && !n.occurrence));
+  const cmds: NewCommand[] = [];
+  const crossGroup = !!toGroup && !!fromGroup && toGroup !== fromGroup && ctx.mode !== 'project';
+  if (crossGroup) {
+    if (!toGroup.drop || sameTarget(toGroup.drop, fromGroup.drop ?? null)) return;
+    cmds.push(...dropCommands(t, toGroup.drop, fromGroup.drop ?? null));
+  }
+
+  if (ctx.mode === 'static') {
+    if (cmds.length) run(cmds, { toast: 'Task updated' });
+    return;
+  }
 
   if (ctx.mode === 'day') {
-    // New order of the whole list; every task gets a day order key so the order sticks.
-    const ids = ctx.groups.flatMap((g) => g.tasks.map((n) => n.task.id)).filter((x) => x !== id);
+    // New order of the target group; every task in it gets a day order key so the order sticks.
+    const ids = (toGroup ?? ctx.groups[0]!).tasks
+      .filter((n) => !n.occurrence)
+      .map((n) => n.task.id)
+      .filter((x) => x !== id);
     const at = p.beforeId
       ? ids.indexOf(realId(p.beforeId)) + 1
       : p.afterId
@@ -329,10 +381,10 @@ function onDrop(
         : ids.length;
     ids.splice(Math.max(0, at), 0, id);
     const keys = keysAfter(null, ids.length);
-    run(
-      ids.map((x, i) => ({ type: 'task_update', args: { id: x, dayOrderKey: keys[i]! } }) as NewCommand),
-      { toast: false },
+    cmds.push(
+      ...ids.map((x, i) => ({ type: 'task_update', args: { id: x, dayOrderKey: keys[i]! } }) as NewCommand),
     );
+    run(cmds, { toast: crossGroup ? 'Rescheduled' : false });
     return;
   }
 
@@ -340,9 +392,7 @@ function onDrop(
   const after = p.afterId ? s.tasks[realId(p.afterId)] : null;
   const orderKey = keyBetween(before?.orderKey ?? null, after?.orderKey ?? null);
   const parentId = p.parentId ?? ctx.rootParentId ?? null;
-  // Header group ids are section ids; rows before the first header are "no section".
-  const group = ctx.groups.find((g) => (g.section?.id ?? g.key) === p.group);
-  const sectionId = parentId ? (s.tasks[parentId]?.sectionId ?? null) : (group?.section?.id ?? null);
+  const sectionId = parentId ? (s.tasks[parentId]?.sectionId ?? null) : (toGroup?.section?.id ?? null);
   const samePlace = t.parentId === parentId && (parentId !== null || t.sectionId === sectionId);
   if (samePlace) {
     if (t.orderKey !== orderKey) run({ type: 'task_update', args: { id, orderKey } }, { toast: false });
@@ -367,6 +417,8 @@ function GroupHeader({ row, listId, rows }: { row: HeaderRow; listId: string; ro
     } satisfies DragData,
   });
   const menu = useAnchor();
+  const move = useAnchor();
+  const btn = useRef<HTMLButtonElement>(null);
   const count = rows.filter((r) => r.type === 'task' && r.group === g).length;
   const collapsed = section?.isCollapsed ?? false;
   return (
@@ -374,6 +426,7 @@ function GroupHeader({ row, listId, rows }: { row: HeaderRow; listId: string; ro
       ref={sortable.setNodeRef}
       className="group-head-row"
       data-group-key={g.key}
+      id={section ? `section-${section.id}` : undefined}
       style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}
     >
       <header className="group-head">
@@ -395,6 +448,7 @@ function GroupHeader({ row, listId, rows }: { row: HeaderRow; listId: string; ro
               <span className="group-count">{collapsed ? '' : count || ''}</span>
             </button>
             <button
+              ref={btn}
               type="button"
               className="icon-btn group-menu-btn"
               aria-label={`${section.name} actions`}
@@ -407,7 +461,15 @@ function GroupHeader({ row, listId, rows }: { row: HeaderRow; listId: string; ro
                 anchor={menu.anchor}
                 onClose={menu.close}
                 label="Section actions"
-                items={sectionMenu(section)}
+                items={sectionMenu(section, () => btn.current && move.open(btn.current))}
+              />
+            )}
+            {move.anchor && (
+              <Menu
+                anchor={move.anchor}
+                onClose={move.close}
+                label="Move section to"
+                items={moveSectionItems(section)}
               />
             )}
           </>
@@ -415,11 +477,12 @@ function GroupHeader({ row, listId, rows }: { row: HeaderRow; listId: string; ro
           <h2>{g.title}</h2>
         )}
       </header>
+      {section?.description && !collapsed && <p className="section-desc">{section.description}</p>}
     </li>
   );
 }
 
-function sectionMenu(section: Section): MenuEntry[] {
+export function sectionMenu(section: Section, openMove: () => void): MenuEntry[] {
   return [
     {
       label: 'Rename',
@@ -430,9 +493,33 @@ function sectionMenu(section: Section): MenuEntry[] {
       },
     },
     {
+      label: section.description ? 'Edit description' : 'Add description',
+      icon: 'description',
+      onSelect: async () => {
+        const description = await promptDialog({
+          title: 'Section description',
+          label: 'Description',
+          initial: section.description,
+          allowEmpty: true,
+        });
+        if (description !== null && description !== section.description)
+          run({ type: 'section_update', args: { id: section.id, description } });
+      },
+    },
+    { label: 'Move to…', icon: 'move', onSelect: () => requestAnimationFrame(openMove) },
+    {
       label: 'Duplicate',
       icon: 'copy',
       onSelect: () => run({ type: 'section_duplicate', args: { id: section.id } }),
+    },
+    {
+      label: 'Copy link',
+      icon: 'link',
+      onSelect: () =>
+        void copyText(
+          `${absoluteUrl({ name: 'project', id: section.projectId })}#section-${section.id}`,
+          'Link copied',
+        ),
     },
     {
       label: 'Archive',
@@ -458,6 +545,53 @@ function sectionMenu(section: Section): MenuEntry[] {
       },
     },
   ];
+}
+
+export function moveSectionItems(section: Section): MenuEntry[] {
+  const projects = Object.values(state().projects)
+    .filter((p) => !p.isArchived && p.id !== section.projectId)
+    .sort((a, b) => Number(b.isInbox) - Number(a.isInbox) || compareKeys(a.orderKey, b.orderKey));
+  if (!projects.length) return [{ label: 'No other projects', disabled: true, onSelect: () => {} }];
+  return projects.map((p) => ({
+    label: p.isInbox ? 'Inbox' : p.name,
+    icon: p.isInbox ? 'inbox' : 'project',
+    onSelect: () =>
+      run(
+        { type: 'section_move', args: { id: section.id, projectId: p.id } },
+        { toast: `Moved to ${p.name}` },
+      ),
+  }));
+}
+
+/** The hover line between sections: "Add section" right there. */
+function AddSectionLine({
+  projectId,
+  before,
+  after,
+}: {
+  projectId: Id;
+  before: Section | null;
+  after: Section | null;
+}) {
+  return (
+    <li className="add-section-line" role="presentation">
+      <button
+        type="button"
+        onClick={async () => {
+          const name = await promptDialog({
+            title: 'Add section',
+            label: 'Section name',
+            confirmLabel: 'Add',
+          });
+          if (!name) return;
+          const orderKey = keyBetween(before?.orderKey ?? null, after?.orderKey ?? null);
+          run({ type: 'section_add', args: { projectId, name, orderKey } }, { toast: false });
+        }}
+      >
+        <span>Add section</span>
+      </button>
+    </li>
+  );
 }
 
 // ── Inline add ────────────────────────────────────────────────────────────

@@ -176,6 +176,17 @@ export function dueFromText(text: string): Due | null | 'clear' {
   return 'clear' in r ? 'clear' : r.due;
 }
 
+/** A due at `date` and `time` (null = all day), keeping a recurring task's rule. */
+export function dueAt(task: Pick<Task, 'due'>, date: CivilDate, time: CivilTime | null): Due {
+  const at: LocalDateTime = { date, time };
+  if (task.due?.isRecurring) {
+    const text = withRepeatTime(task.due.string, time);
+    const ok = parseRecurrence(text, dateContext(state().settings, new Date()));
+    return makeDue(at, ok ? text : task.due.string, true);
+  }
+  return makeDue(at, dueString(at), false);
+}
+
 /**
  * Sets the time of day (null = all day), keeping each task's date (today when it has none) and,
  * for recurring tasks, the rule. `duration` undefined leaves it alone.

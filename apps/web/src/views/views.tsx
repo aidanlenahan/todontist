@@ -1,9 +1,23 @@
-/** The main views. Layout options (board, calendar, display menu) come in Phase 7. */
+/** The main views. Each hands its tasks to TaskLayout, which applies the Display options. */
 import { useEffect, useMemo, useState } from 'react';
-import { addDays, formatDate, parseDueDate, type Id, type Task } from '@todontist/core';
+import {
+  addDays,
+  compareDates,
+  compileFilter,
+  dayNumber,
+  formatDate,
+  instantToLocal,
+  isoWeekday,
+  parseDueDate,
+  runFilter,
+  type CivilDate,
+  type Id,
+  type Task,
+} from '@todontist/core';
 import {
   activeTasks,
   byOrder,
+  dateContext,
   filterView,
   labelView,
   projectView,
@@ -19,7 +33,13 @@ import { colorHex, dayHeading, monthShort, plural, relativeDay, todayDate, weekd
 import { plainText } from '../markdown.js';
 import { Link, navigate } from '../router.js';
 import { addProject, projectMenuItems } from '../shell/project-menu.js';
+import { useDrag } from '../dnd.js';
 import { TaskList, type TaskGroup } from '../tasks/TaskList.js';
+import { openTaskPopover } from '../tasks/TaskMenu.js';
+import { sectionBuckets, type Bucket } from './arrange.js';
+import { DisplayMenu } from './DisplayMenu.js';
+import { TaskLayout } from './Layout.js';
+import { useViewOptions } from './view-options.js';
 import { promptDialog } from '../ui/dialog.js';
 import { EmptyState } from '../ui/empty.js';
 import { Icon } from '../ui/icons.js';
@@ -33,44 +53,104 @@ const flatNodes = (tasks: Task[]) => tasks.map((task) => ({ task, children: [] }
 export function TodayView() {
   const { state, synced } = useData();
   const now = useNow();
+  const drag = useDrag();
+  const opts = useViewOptions('today', 'today');
   const v = todayView(state, now);
   const today = todayDate(state.settings, now);
   const key = formatDate(today);
+  const tomorrow = formatDate(addDays(today, 1));
   useTitle('Today');
   const total = v.today.length + v.overdue.length;
-  const overdue: TaskGroup[] = [
-    {
-      key: 'overdue',
-      title: (
-        <span className="group-title-row">
-          Overdue <RescheduleButton ids={v.overdue.map((t) => t.id)} />
-        </span>
-      ),
-      tasks: flatNodes(v.overdue),
-    },
-  ];
-  const todayGroups: TaskGroup[] = [
-    {
+  const tasks = useMemo(() => [...v.overdue, ...v.today], [v.overdue, v.today]);
+  const tz = state.settings.timezone;
+
+  const groups = useMemo(() => {
+    const out: TaskGroup[] = [];
+    if (v.overdue.length)
+      out.push({
+        key: 'overdue',
+        title: (
+          <span className="group-title-row">
+            Overdue <RescheduleButton ids={v.overdue.map((t) => t.id)} />
+          </span>
+        ),
+        tasks: flatNodes(v.overdue),
+        drop: null,
+      });
+    out.push({
       key: 'today',
       title: v.overdue.length ? dayHeading(today, today, state.settings.dateFormat) : undefined,
       tasks: flatNodes(v.today),
       addDefaults: { dueDate: key },
-    },
-  ];
+      drop: { kind: 'date', date: key },
+    });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.overdue, v.today, key, state.settings.dateFormat]);
+
+  // While a task is dragged in the list, a last group offers "move to tomorrow".
+  const dragging = drag.data?.listId === 'today' && drag.data.kind === 'task';
+  const listGroups = useMemo(
+    () =>
+      dragging
+        ? [
+            ...groups,
+            {
+              key: 'postpone',
+              title: (
+                <span className="postpone-drop">
+                  <Icon name="sun" size={14} /> Drop here to move to tomorrow
+                </span>
+              ),
+              tasks: [],
+              drop: { kind: 'date' as const, date: tomorrow },
+            },
+          ]
+        : groups,
+    [dragging, groups, tomorrow],
+  );
+
+  const columns: Bucket[] = useMemo(
+    () => [
+      ...(v.overdue.length ? [{ key: 'overdue', title: 'Overdue', tasks: v.overdue, drop: null }] : []),
+      {
+        key: 'today',
+        title: 'Today',
+        tasks: v.today,
+        drop: { kind: 'date', date: key },
+        add: { dueDate: key },
+      },
+    ],
+    [v.overdue, v.today, key],
+  );
+
   return (
     <>
-      <ViewHeader title="Today" subtitle={total ? plural(total, 'task') : undefined} />
+      <ViewHeader
+        title="Today"
+        subtitle={total ? plural(total, 'task') : undefined}
+        actions={<DisplayMenu viewKey="today" kind="today" opts={opts} />}
+      />
       {!synced && !total ? (
         <Loading />
       ) : (
-        <>
-          {v.overdue.length > 0 && (
-            <TaskList listId="overdue" groups={overdue} options={{ showProject: true }} />
-          )}
-          <TaskList listId="today" mode="day" groups={todayGroups} options={{ showProject: true }} />
-        </>
+        <TaskLayout
+          viewKey="today"
+          opts={opts}
+          tasks={tasks}
+          defaultGroups={listGroups}
+          listMode="day"
+          defaultColumns={columns}
+          boardReorder="day"
+          rowOptions={{ showProject: true }}
+          addDefaults={{ dueDate: key }}
+          completed={{
+            match: (t) =>
+              !!t.completedAt && formatDate(instantToLocal(new Date(t.completedAt), tz).date) === key,
+          }}
+        />
       )}
-      {synced && total === 0 && (
+      {synced && total === 0 && opts.layout === 'list' && (
         <EmptyState art="today" title="Nothing due today">
           Enjoy the free time, or plan something new.
         </EmptyState>
@@ -87,6 +167,15 @@ function RescheduleButton({ ids }: { ids: Id[] }) {
     { label: 'Tomorrow', icon: 'sun', onSelect: pick('tomorrow') },
     { label: 'This weekend', icon: 'calendar', onSelect: pick('weekend') },
     { label: 'Next week', icon: 'upcoming', onSelect: pick('next-week') },
+    'separator',
+    {
+      label: 'Pick a date…',
+      icon: 'calendar',
+      onSelect: () =>
+        requestAnimationFrame(
+          () => m.anchor instanceof HTMLElement && openTaskPopover('schedule', m.anchor, ids),
+        ),
+    },
   ];
   return (
     <>
@@ -102,84 +191,172 @@ function RescheduleButton({ ids }: { ids: Id[] }) {
 
 // ── Upcoming ────────────────────────────────────────────────────────────────
 
+const MAX_DAYS = 730;
+
 export function UpcomingView({ date }: { date: string | null }) {
   const { state, synced } = useData();
   const now = useNow();
+  const opts = useViewOptions('upcoming', 'upcoming');
   const today = todayDate(state.settings, now);
   const start = (date && parseDueDate(date)?.local.date) || today;
-  const startKey = formatDate(
-    start.y * 10000 + start.m * 100 + start.d < today.y * 10000 + today.m * 100 + today.d ? today : start,
-  );
+  const startDate = compareDates(start, today) < 0 ? today : start;
+  const startKey = formatDate(startDate);
+  const isTodayStart = startKey === formatDate(today);
   const [days, setDays] = useState(14);
   useEffect(() => setDays(14), [startKey]);
   const v = upcomingView(state, now, { from: startKey, days });
   useTitle('Upcoming');
   const go = (d: string | null) => navigate({ name: 'upcoming', date: d }, { replace: true });
-  const startDate = parseDueDate(startKey)!.local.date;
+  const more = () => setDays((d) => Math.min(MAX_DAYS, d + 14));
 
-  const groups: TaskGroup[] = [];
-  if (v.overdue.length && startKey === formatDate(today))
-    groups.push({
-      key: 'overdue',
-      title: (
-        <span className="group-title-row">
-          Overdue <RescheduleButton ids={v.overdue.map((t) => t.id)} />
-        </span>
-      ),
-      tasks: flatNodes(v.overdue),
-    });
-  for (const d of v.days) {
-    const cd = parseDueDate(d.date)!.local.date;
-    groups.push({
-      key: d.date,
-      title: dayHeading(cd, today, state.settings.dateFormat),
-      // Future occurrences of recurring tasks show as their own rows (same task, another day).
-      tasks: d.items.map((i) => ({
-        task: i.task,
-        children: [],
-        occurrence: i.isOccurrence ? i.date : undefined,
+  const groups = useMemo(() => {
+    const out: TaskGroup[] = [];
+    if (v.overdue.length && isTodayStart)
+      out.push({
+        key: 'overdue',
+        title: (
+          <span className="group-title-row">
+            Overdue <RescheduleButton ids={v.overdue.map((t) => t.id)} />
+          </span>
+        ),
+        tasks: flatNodes(v.overdue),
+        drop: null,
+      });
+    for (const d of v.days) {
+      out.push({
+        key: d.date,
+        title: dayHeading(parseDueDate(d.date)!.local.date, today, state.settings.dateFormat),
+        // Future occurrences of recurring tasks show as their own rows (same task, another day).
+        tasks: d.items.map((i) => ({
+          task: i.task,
+          children: [],
+          occurrence: i.isOccurrence ? i.date : undefined,
+        })),
+        addDefaults: { dueDate: d.date },
+        drop: { kind: 'date', date: d.date },
+      });
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v, isTodayStart, state.settings.dateFormat, today.d]);
+
+  const columns: Bucket[] = useMemo(
+    () => [
+      ...(v.overdue.length && isTodayStart
+        ? [{ key: 'overdue', title: 'Overdue', tasks: v.overdue, drop: null }]
+        : []),
+      ...v.days.map((d) => ({
+        key: d.date,
+        title: dayHeading(parseDueDate(d.date)!.local.date, today, state.settings.dateFormat),
+        tasks: d.items.filter((i) => !i.isOccurrence).map((i) => i.task),
+        drop: { kind: 'date' as const, date: d.date },
+        add: { dueDate: d.date },
       })),
-      addDefaults: { dueDate: d.date },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [v, isTodayStart, state.settings.dateFormat, today.d],
+  );
+
+  const all = activeTasks(state);
+  const dated = useMemo(
+    () => [
+      ...(isTodayStart ? v.overdue : []),
+      ...v.days.flatMap((d) => d.items.filter((i) => !i.isOccurrence).map((i) => i.task)),
+    ],
+    [v, isTodayStart],
+  );
+
+  // Load more days as the end of the list scrolls into view.
+  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = sentinel;
+    if (!el || opts.layout !== 'list') return;
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && more(), {
+      rootMargin: '400px',
     });
-  }
+    io.observe(el);
+    return () => io.disconnect();
+  }, [sentinel, opts.layout, days]);
+
+  const footer =
+    days < MAX_DAYS ? (
+      <div ref={setSentinel}>
+        <button type="button" className="btn load-more" onClick={more}>
+          Show more days
+        </button>
+      </div>
+    ) : null;
+
   return (
     <>
       <ViewHeader
         title="Upcoming"
         subtitle={`${monthShort(startDate.m)} ${startDate.y}`}
         actions={
-          <div className="week-nav">
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Previous week"
-              onClick={() => go(formatDate(addDays(startDate, -7)))}
-            >
-              <Icon name="chevronLeft" />
-            </button>
-            <button type="button" className="btn small" onClick={() => go(null)}>
-              Today
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Next week"
-              onClick={() => go(formatDate(addDays(startDate, 7)))}
-            >
-              <Icon name="chevronRight" />
-            </button>
-          </div>
+          <>
+            {opts.layout !== 'calendar' && (
+              <div className="week-nav">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Previous week"
+                  disabled={isTodayStart}
+                  onClick={() => go(formatDate(addDays(startDate, -7)))}
+                >
+                  <Icon name="chevronLeft" />
+                </button>
+                <button type="button" className="btn small" onClick={() => go(null)}>
+                  Today
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Next week"
+                  onClick={() => go(formatDate(addDays(startDate, 7)))}
+                >
+                  <Icon name="chevronRight" />
+                </button>
+              </div>
+            )}
+            <DisplayMenu viewKey="upcoming" kind="upcoming" opts={opts} />
+          </>
         }
       />
-      <WeekStrip start={startDate} today={today} onPick={(d) => go(d)} />
-      {!synced && !activeTasks(state).length ? (
+      {opts.layout === 'list' && (
+        <WeekStrip
+          start={startDate}
+          today={today}
+          startDay={state.settings.startDay}
+          onPick={(d) => {
+            const target = parseDueDate(d)!.local.date;
+            const need = dayNumber(target) - dayNumber(startDate) + 1;
+            if (need > days) setDays(Math.min(MAX_DAYS, need + 7));
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() =>
+                document
+                  .querySelector(`#main [data-group-key="${d}"]`)
+                  ?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
+              ),
+            );
+          }}
+        />
+      )}
+      {!synced && !all.length ? (
         <Loading />
       ) : (
-        <TaskList listId="upcoming" groups={groups} options={{ showProject: true, hideDate: true }} />
+        <TaskLayout
+          viewKey="upcoming"
+          opts={opts}
+          tasks={opts.layout === 'calendar' ? all : dated}
+          defaultGroups={groups}
+          listMode="day"
+          defaultColumns={columns}
+          boardReorder="day"
+          rowOptions={{ showProject: true, hideDate: opts.layout === 'list' }}
+          completed={{ match: () => false }}
+          footer={opts.layout === 'calendar' ? null : footer}
+        />
       )}
-      <button type="button" className="btn load-more" onClick={() => setDays((d) => d + 14)}>
-        Show more days
-      </button>
     </>
   );
 }
@@ -187,30 +364,30 @@ export function UpcomingView({ date }: { date: string | null }) {
 function WeekStrip({
   start,
   today,
+  startDay,
   onPick,
 }: {
-  start: ReturnType<typeof todayDate>;
-  today: ReturnType<typeof todayDate>;
+  start: CivilDate;
+  today: CivilDate;
+  startDay: number;
   onPick: (d: string) => void;
 }) {
-  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const first = addDays(start, -((isoWeekday(start) - startDay + 7) % 7));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(first, i));
   return (
-    <div className="week-strip" role="list">
+    <div className="week-strip" role="list" aria-label="Week">
       {days.map((d) => {
         const key = formatDate(d);
         const isToday = key === formatDate(today);
+        const past = compareDates(d, today) < 0;
         return (
           <button
             key={key}
             type="button"
             role="listitem"
-            className={`week-day ${isToday ? 'today' : ''}`}
-            onClick={() => {
-              document
-                .querySelector(`[data-group-key="${key}"]`)
-                ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-              if (!document.querySelector(`[data-group-key="${key}"]`)) onPick(key);
-            }}
+            disabled={past}
+            className={`week-day ${isToday ? 'today' : ''} ${key === formatDate(start) ? 'current' : ''}`}
+            onClick={() => onPick(key)}
             aria-label={`${weekdayName(d)}, ${relativeDay(d, today)}`}
           >
             <span className="wd">{weekdayName(d).slice(0, 3)}</span>
@@ -229,7 +406,20 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
   const project = id ? state.projects[id] : null;
   const v = id ? projectView(state, id) : null;
   const menu = useAnchor();
+  const viewKey = inbox ? 'inbox' : `project:${id}`;
+  const opts = useViewOptions(viewKey, 'project');
   useTitle(inbox ? 'Inbox' : (project?.name ?? 'Project'));
+
+  // A link to a section (#section-<id>) scrolls to it.
+  useEffect(() => {
+    const hash = location.hash.slice(1);
+    if (hash.startsWith('section-'))
+      requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView({ block: 'start' }));
+  }, [id]);
+
+  const all = activeTasks(state);
+  const tasks = useMemo(() => (id ? all.filter((t) => t.projectId === id).sort(byOrder) : []), [all, id]);
+  const sections = useMemo(() => (v ? v.groups.flatMap((g) => (g.section ? [g.section] : [])) : []), [v]);
 
   if (!project || !v) {
     if (!synced) return <Loading />;
@@ -240,8 +430,10 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
     section: g.section,
     tasks: g.tasks,
     addDefaults: { projectId: project.id, sectionId: g.section?.id ?? null },
+    drop: { kind: 'section', projectId: project.id, sectionId: g.section?.id ?? null },
   }));
-  const total = v.groups.reduce((n, g) => n + g.tasks.length, 0);
+  const columns = sectionBuckets(project.id, tasks, sections);
+  const total = tasks.length;
   return (
     <>
       <ViewHeader
@@ -251,20 +443,7 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
         }
         actions={
           <>
-            <button
-              type="button"
-              className="btn small"
-              onClick={async () => {
-                const name = await promptDialog({
-                  title: 'Add section',
-                  label: 'Section name',
-                  confirmLabel: 'Add',
-                });
-                if (name) run({ type: 'section_add', args: { projectId: project.id, name } });
-              }}
-            >
-              Add section
-            </button>
+            <DisplayMenu viewKey={viewKey} kind="project" opts={opts} />
             <button type="button" className="icon-btn" aria-label="Project actions" onClick={menu.toggle}>
               <Icon name="dots" />
             </button>
@@ -274,7 +453,23 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
                 onClose={menu.close}
                 label="Project actions"
                 placement="bottom-end"
-                items={projectMenuItems(project, { onCurrent: true })}
+                items={[
+                  {
+                    label: 'Add section',
+                    icon: 'section',
+                    onSelect: async () => {
+                      const name = await promptDialog({
+                        title: 'Add section',
+                        label: 'Section name',
+                        confirmLabel: 'Add',
+                      });
+                      if (name) run({ type: 'section_add', args: { projectId: project.id, name } });
+                    },
+                  },
+                  { label: 'Print', icon: 'print', hint: 'Ctrl+P', onSelect: () => window.print() },
+                  'separator',
+                  ...projectMenuItems(project, { onCurrent: true }),
+                ]}
               />
             )}
           </>
@@ -293,8 +488,20 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
         </p>
       )}
       {project.description && <p className="view-desc">{project.description}</p>}
-      <TaskList listId={`project:${project.id}`} mode="project" groups={groups} />
-      {total === 0 && v.groups.length === 1 && (
+      <TaskLayout
+        viewKey={viewKey}
+        opts={opts}
+        tasks={tasks}
+        defaultGroups={groups}
+        listMode="project"
+        defaultColumns={columns}
+        boardReorder="project"
+        addDefaults={{ projectId: project.id }}
+        project={project}
+        sections={sections}
+        completed={{ projectId: project.id, match: () => true }}
+      />
+      {total === 0 && sections.length === 0 && opts.layout === 'list' && (
         <EmptyState art={inbox ? 'inbox' : 'project'} title={inbox ? 'Your inbox is empty' : 'No tasks yet'}>
           {inbox ? 'Tasks without a project land here.' : 'Add a task to get started.'}
         </EmptyState>
@@ -309,20 +516,35 @@ export function LabelView({ label }: { label: string }) {
   const { state } = useData();
   const tasks = labelView(state, label);
   const meta = Object.values(state.labels).find((l) => l.name.toLowerCase() === label.toLowerCase());
+  const viewKey = `label:${label.toLowerCase()}`;
+  const opts = useViewOptions(viewKey, 'label');
   useTitle(label);
+  const name = meta?.name ?? label;
+  const groups = useMemo(
+    () => [{ key: 'all', tasks: taskTree(tasks), addDefaults: { label: name } }],
+    [tasks, name],
+  );
   return (
     <>
       <ViewHeader
-        title={meta?.name ?? label}
+        title={name}
         icon={<Icon name="label" size={22} style={{ color: colorHex(meta?.color) }} />}
         subtitle={tasks.length ? plural(tasks.length, 'task') : undefined}
+        actions={<DisplayMenu viewKey={viewKey} kind="label" opts={opts} />}
       />
-      <TaskList
-        listId={`label:${label}`}
-        groups={[{ key: 'all', tasks: taskTree(tasks), addDefaults: { label: meta?.name ?? label } }]}
-        options={{ showProject: true }}
+      <TaskLayout
+        viewKey={viewKey}
+        opts={opts}
+        tasks={tasks}
+        defaultGroups={groups}
+        listMode="static"
+        rowOptions={{ showProject: true }}
+        addDefaults={{ label: name }}
+        completed={{ match: (t) => t.labels.some((l) => l.toLowerCase() === label.toLowerCase()) }}
       />
-      {tasks.length === 0 && <EmptyState art="label" title="No tasks with this label" />}
+      {tasks.length === 0 && opts.layout === 'list' && (
+        <EmptyState art="label" title="No tasks with this label" />
+      )}
     </>
   );
 }
@@ -331,15 +553,51 @@ export function FilterView({ id }: { id: Id }) {
   const { state, synced } = useData();
   const now = useNow();
   const filter = state.filters[id];
+  const viewKey = `filter:${id}`;
+  const opts = useViewOptions(viewKey, 'filter');
   useTitle(filter?.name ?? 'Filter');
-  if (!filter) return synced ? <NotFound what="filter" /> : <Loading />;
-  const v = filterView(state, filter.query, now);
+  const v = filter ? filterView(state, filter.query, now) : null;
+  const groups = useMemo(
+    () =>
+      v?.ok
+        ? v.groups.map((g, i) => ({
+            key: String(i),
+            title: v.groups.length > 1 ? g.query : undefined,
+            tasks: flatNodes(g.tasks),
+          }))
+        : [],
+    [v],
+  );
+  const tasks = useMemo(() => {
+    if (!v?.ok) return [];
+    const seen = new Set<Id>();
+    return v.groups.flatMap((g) => g.tasks).filter((t) => !seen.has(t.id) && !!seen.add(t.id));
+  }, [v]);
+  const matchCompleted = useMemo(() => {
+    if (!filter) return () => false;
+    try {
+      const compiled = compileFilter(filter.query, dateContext(state.settings, now));
+      const lookup = {
+        projects: new Map(
+          Object.values(state.projects).map((p) => [p.id, { name: p.name, parentId: p.parentId }]),
+        ),
+        sections: new Map(Object.values(state.sections).map((x) => [x.id, { name: x.name }])),
+      };
+      return (t: Task) => runFilter(compiled, [t], lookup).some((g) => g.tasks.length > 0);
+    } catch {
+      return () => false;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter?.query, state.projects, state.sections, state.settings]);
+
+  if (!filter || !v) return synced ? <NotFound what="filter" /> : <Loading />;
   return (
     <>
       <ViewHeader
         title={filter.name}
         icon={<Icon name="filter" size={22} style={{ color: colorHex(filter.color) }} />}
         subtitle={<code className="query">{filter.query}</code>}
+        actions={<DisplayMenu viewKey={viewKey} kind="filter" opts={opts} />}
       />
       {!v.ok ? (
         <p className="banner" role="alert">
@@ -347,16 +605,16 @@ export function FilterView({ id }: { id: Id }) {
         </p>
       ) : (
         <>
-          <TaskList
-            listId={`filter:${id}`}
-            groups={v.groups.map((g, i) => ({
-              key: String(i),
-              title: v.groups.length > 1 ? g.query : undefined,
-              tasks: flatNodes(g.tasks),
-            }))}
-            options={{ showProject: true }}
+          <TaskLayout
+            viewKey={viewKey}
+            opts={opts}
+            tasks={tasks}
+            defaultGroups={groups}
+            listMode="static"
+            rowOptions={{ showProject: true }}
+            completed={{ match: matchCompleted }}
           />
-          {v.groups.every((g) => !g.tasks.length) && (
+          {tasks.length === 0 && opts.layout === 'list' && (
             <EmptyState art="search" title="No tasks match this filter" />
           )}
         </>
@@ -514,15 +772,67 @@ function byDay<T>(rows: T[], at: (r: T) => string): [string, T[]][] {
   return [...out];
 }
 
+interface DateRange {
+  from: string;
+  to: string;
+}
+
+/** since/until as instants: from the start of `from` to the end of `to`, in this browser's zone. */
+function rangeParams(qs: URLSearchParams, r: DateRange) {
+  if (r.from) qs.set('since', new Date(`${r.from}T00:00:00`).toISOString());
+  if (r.to) {
+    const d = new Date(`${r.to}T00:00:00`);
+    d.setDate(d.getDate() + 1);
+    qs.set('until', d.toISOString());
+  }
+}
+
+function RangePicker({ value, onChange }: { value: DateRange; onChange: (r: DateRange) => void }) {
+  return (
+    <span className="range-pick">
+      <input
+        type="date"
+        aria-label="From date"
+        value={value.from}
+        max={value.to || undefined}
+        onChange={(e) => onChange({ ...value, from: e.target.value })}
+      />
+      <span aria-hidden="true">–</span>
+      <input
+        type="date"
+        aria-label="To date"
+        value={value.to}
+        min={value.from || undefined}
+        onChange={(e) => onChange({ ...value, to: e.target.value })}
+      />
+      {(value.from || value.to) && (
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Clear dates"
+          onClick={() => onChange({ from: '', to: '' })}
+        >
+          <Icon name="close" size={14} />
+        </button>
+      )}
+    </span>
+  );
+}
+
 export function CompletedView() {
   const { state, lastSyncAt } = useData();
   const now = useNow();
   const [projectId, setProjectId] = useState('');
+  const [range, setRange] = useState<DateRange>({ from: '', to: '' });
   useTitle('Completed');
-  const { rows, loading, error, more, reload } = usePaged<CompletedRow>(
-    `/tasks/completed?limit=50${projectId ? `&projectId=${encodeURIComponent(projectId)}` : ''}`,
-    [projectId],
-  );
+  const qs = new URLSearchParams({ limit: '50' });
+  if (projectId) qs.set('projectId', projectId);
+  rangeParams(qs, range);
+  const { rows, loading, error, more, reload } = usePaged<CompletedRow>(`/tasks/completed?${qs}`, [
+    projectId,
+    range.from,
+    range.to,
+  ]);
   // Refresh when something syncs (a task was completed elsewhere).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => reload(), [lastSyncAt]);
@@ -542,6 +852,7 @@ export function CompletedView() {
                 </option>
               ))}
             </select>
+            <RangePicker value={range} onChange={setRange} />
             <Link to={{ name: 'activity' }} className="btn small">
               Activity log
             </Link>
@@ -620,11 +931,18 @@ export function ActivityView() {
   const now = useNow();
   const [eventType, setEventType] = useState('');
   const [objectType, setObjectType] = useState('');
+  const [range, setRange] = useState<DateRange>({ from: '', to: '' });
   useTitle('Activity');
   const qs = new URLSearchParams({ limit: '50' });
   if (eventType) qs.set('eventType', eventType);
   if (objectType) qs.set('objectType', objectType);
-  const { rows, loading, error, more } = usePaged<ActivityRow>(`/activity?${qs}`, [eventType, objectType]);
+  rangeParams(qs, range);
+  const { rows, loading, error, more } = usePaged<ActivityRow>(`/activity?${qs}`, [
+    eventType,
+    objectType,
+    range.from,
+    range.to,
+  ]);
   const today = todayDate(state.settings, now);
   const nameOf = (r: ActivityRow) => {
     const x = r.extraData ?? {};
@@ -666,6 +984,7 @@ export function ActivityView() {
                 </option>
               ))}
             </select>
+            <RangePicker value={range} onChange={setRange} />
           </>
         }
       />

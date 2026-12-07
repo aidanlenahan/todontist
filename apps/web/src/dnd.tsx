@@ -50,9 +50,11 @@ export interface Projection {
 }
 
 export interface DragData {
-  kind: 'task' | 'project';
+  kind: 'task' | 'project' | 'column';
   listId: string;
   label: string;
+  /** Board cards and columns: 2-D, so the pointer decides the target. */
+  board?: boolean;
 }
 
 export interface ListHandler {
@@ -66,6 +68,17 @@ export interface ListHandler {
   onDrop: (id: Id, projection: Projection) => void;
   /** Drop on something outside the list (a sidebar project). */
   onDropOnProject?: (id: Id, projectId: Id) => void;
+  /** Own projection (boards); replaces the tree projection. */
+  project?: (activeId: string, overId: string) => Projection | null;
+}
+
+function projectFor(h: ListHandler, activeId: string, overId: string, offsetX: number): Projection | null {
+  if (h.project) return h.project(activeId, overId);
+  return getProjection(h.items(activeId), activeId, overId, offsetX, {
+    maxDepth: h.maxDepth,
+    nesting: h.nesting,
+    subtreeHeight: h.subtreeHeight?.(activeId),
+  });
 }
 
 const lists = new Map<string, ListHandler>();
@@ -177,11 +190,7 @@ export function useProjection(listId: string): { activeId: string; projection: P
   if (!d.activeId || !d.overId || d.data?.listId !== listId) return null;
   const h = lists.get(listId);
   if (!h) return null;
-  const p = getProjection(h.items(d.activeId), d.activeId, d.overId, d.offsetX, {
-    maxDepth: h.maxDepth,
-    nesting: h.nesting,
-    subtreeHeight: h.subtreeHeight?.(d.activeId),
-  });
+  const p = projectFor(h, d.activeId, d.overId, d.offsetX);
   return p ? { activeId: d.activeId, projection: p } : null;
 }
 
@@ -208,6 +217,19 @@ const collision: CollisionDetection = (args) => {
   const data = args.active.data.current as DragData | undefined;
   const of = (pred: (d: DragData | undefined) => boolean) =>
     args.droppableContainers.filter((c) => pred(c.data.current as DragData | undefined));
+  if (data?.kind === 'task' && data.board) {
+    const projects = of((d) => d?.kind === 'project');
+    const hitProject = pointerWithin({ ...args, droppableContainers: projects });
+    if (hitProject.length) return hitProject;
+    const mine = of((d) => d?.kind === 'task' && d.listId === data.listId);
+    const hits = pointerWithin({ ...args, droppableContainers: mine });
+    if (hits.length) {
+      // A card under the pointer beats the column it's in.
+      const cards = hits.filter((h) => !String(h.id).startsWith('col:'));
+      return cards.length ? cards : hits;
+    }
+    return closestCenter({ ...args, droppableContainers: mine });
+  }
   if (data?.kind === 'task') {
     const projects = of((d) => d?.kind === 'project');
     const hit = pointerWithin({ ...args, droppableContainers: projects });
@@ -276,11 +298,7 @@ export function DndRoot({ children }: { children: ReactNode }) {
       h.onDropOnProject?.(id, projectIdOf(over.id));
       return;
     }
-    const p = getProjection(h.items(id), id, String(over.id), offsetX, {
-      maxDepth: h.maxDepth,
-      nesting: h.nesting,
-      subtreeHeight: h.subtreeHeight?.(id),
-    });
+    const p = projectFor(h, id, String(over.id), offsetX);
     if (p) h.onDrop(id, p);
   };
 

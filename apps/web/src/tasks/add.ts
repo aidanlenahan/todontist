@@ -74,8 +74,13 @@ export function addCommands(
   let due = r.due;
   if (!due && !r.dueCleared && d.dueDate) {
     const p = parseDueDate(d.dueDate);
-    if (p) due = makeDue(p.local, d.dueDate, false);
+    if (p) {
+      const m = d.dueTime && /^(\d{2}):(\d{2})$/.exec(d.dueTime);
+      const at = m ? { date: p.local.date, time: { h: Number(m[1]), mi: Number(m[2]) } } : p.local;
+      due = makeDue(at, m ? `${d.dueDate} ${d.dueTime}` : d.dueDate, false);
+    }
   }
+  const duration = r.duration ?? (d.duration && due ? { amount: d.duration, unit: 'minute' as const } : null);
   const labels = [...r.labels];
   if (d.label && !labels.some((l) => l.toLowerCase() === d.label!.toLowerCase())) labels.push(d.label);
 
@@ -92,7 +97,7 @@ export function addCommands(
       ...(labels.length ? { labels } : {}),
       ...(due ? { due } : {}),
       ...(r.deadline ? { deadline: { date: r.deadline } } : {}),
-      ...(r.duration ? { duration: r.duration } : {}),
+      ...(duration ? { duration } : {}),
       ...(opts.orderKey ? { orderKey: opts.orderKey } : {}),
       ...(opts.dayOrderKey ? { dayOrderKey: opts.dayOrderKey } : {}),
     },

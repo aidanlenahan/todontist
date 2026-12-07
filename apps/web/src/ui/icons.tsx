@@ -53,6 +53,13 @@ const paths = {
   outdent: 'M4 6h16M10 12h10M4 18h16M7 10l-3 2 3 2',
   priority: 'M6 20V5M6 5h10l-2 4 2 4H6',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0',
+  description: 'M5 6h14M5 10h14M5 14h9M5 18h6',
+  project: 'M9 4L7 20M17 4l-2 16M4 9h16M4 15h16',
+  list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  board: 'M4 5h4.5v14H4zM9.75 5h4.5v9h-4.5zM15.5 5H20v11h-4.5z',
+  table: 'M4 5h16v14H4zM4 10h16M4 14.5h16M10 10v9',
+  sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  print: 'M7 9V4h10v5M7 17H5v-7h14v7h-2M7 14h10v6H7z',
   external: 'M14 5h5v5M19 5l-8 8M17 14v5H5V7h5',
 } as const;
 
