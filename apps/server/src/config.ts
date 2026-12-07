@@ -27,6 +27,18 @@ const schema = z
     ACCESS_ALLOWED_EMAILS: csv,
     /** Access service token client IDs allowed in (for the email worker, extension, scripts) */
     ACCESS_ALLOWED_SERVICE_TOKENS: csv,
+    /** Public URL of the app, for links in notifications and the VAPID subject */
+    APP_URL: z.string().url().optional(),
+    /** Web Push keys (generate with `npx web-push generate-vapid-keys`) */
+    VAPID_PUBLIC_KEY: z.string().default(''),
+    VAPID_PRIVATE_KEY: z.string().default(''),
+    /** ntfy server and topic for the fallback channel; empty topic turns ntfy off */
+    NTFY_URL: z.string().url().default('https://ntfy.sh'),
+    NTFY_TOPIC: z.string().default(''),
+    NTFY_TOKEN: z.string().default(''),
+    /** SMTP connection URL for email, e.g. smtps://user:pass@smtp.example.com:465 */
+    SMTP_URL: z.string().default(''),
+    SMTP_FROM: z.string().default(''),
   })
   .superRefine((c, ctx) => {
     if (c.AUTH_MODE === 'access') {

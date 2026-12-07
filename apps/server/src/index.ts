@@ -17,6 +17,8 @@ const stopBackups = startBackupScheduler(app.db, path.join(config.DATA_DIR, 'bac
   console.error('backup failed', e),
 );
 
+const stopNotifier = app.notifier.start();
+
 const server = serve({ fetch: app.fetch, port: config.PORT, hostname: config.HOST }, (info) => {
   console.log(`todontist ${VERSION} listening on ${info.address}:${info.port} (auth: ${config.AUTH_MODE})`);
 });
@@ -24,6 +26,7 @@ const server = serve({ fetch: app.fetch, port: config.PORT, hostname: config.HOS
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     stopBackups();
+    stopNotifier();
     server.close(() => {
       app.db.close();
       process.exit(0);

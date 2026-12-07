@@ -10,3 +10,4 @@ data/
 .vscode/*
 !.vscode/extensions.json
 .pnpm-store
+deploy/*.backup

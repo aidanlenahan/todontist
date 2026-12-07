@@ -7,6 +7,9 @@ import { APP_NAME } from '@todontist/core';
 import { accessMiddleware, type AccessEnv, type AccessOptions } from './access.js';
 import type { Config } from './config.js';
 import { ensureOwner, openDatabase, type DB } from './db/database.js';
+import { createChannels, type Channels } from './notify/channels.js';
+import { Notifier } from './notify/service.js';
+import { notifyRoutes } from './routes/notify.js';
 import { ChangeHub, syncRoutes } from './routes/sync.js';
 import { uploadRoutes } from './routes/uploads.js';
 import { SyncEngine, type SyncEngineOptions } from './sync/engine.js';
@@ -18,6 +21,10 @@ export interface AppOptions {
   /** Defaults to DATA_DIR/todontist.db */
   db?: DB;
   engine?: Omit<SyncEngineOptions, 'onChange'>;
+  /** Delivery channels (tests pass fakes) */
+  channels?: Channels;
+  /** Clock for the notifier (ms) */
+  clock?: () => number;
 }
 
 export function createApp(config: Config, opts: AppOptions = {}) {
@@ -25,6 +32,10 @@ export function createApp(config: Config, opts: AppOptions = {}) {
   const ownerId = ensureOwner(db);
   const hub = new ChangeHub();
   const engine = new SyncEngine(db, ownerId, { ...opts.engine, onChange: (seq) => hub.publish(seq) });
+
+  const notifier = new Notifier(db, engine, opts.channels ?? createChannels(config), opts.clock).setAppUrl(
+    config.APP_URL,
+  );
 
   const app = new Hono<AccessEnv>();
 
@@ -67,6 +78,7 @@ export function createApp(config: Config, opts: AppOptions = {}) {
   api.get('/me', (c) => c.json({ identity: c.get('identity') }));
   api.route('/', syncRoutes(db, engine, hub));
   api.route('/', uploadRoutes(db, ownerId, config.DATA_DIR));
+  api.route('/', notifyRoutes(notifier));
   api.all('*', (c) => c.json({ error: 'not_found' }, 404));
   app.route('/api/v1', api);
 
@@ -78,5 +90,5 @@ export function createApp(config: Config, opts: AppOptions = {}) {
     app.get('*', serveStatic({ root, path: 'index.html' }));
   }
 
-  return Object.assign(app, { db, engine });
+  return Object.assign(app, { db, engine, notifier });
 }

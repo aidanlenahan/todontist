@@ -208,4 +208,36 @@ export const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   );
   `,
+  /* 2: notifications */ `
+  CREATE TABLE push_subscriptions (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id),
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    device TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    last_used_at TEXT,
+    last_error TEXT
+  );
+
+  CREATE TABLE notifications (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id),
+    kind TEXT NOT NULL,
+    key TEXT NOT NULL UNIQUE,
+    task_id TEXT,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    urgent INTEGER NOT NULL DEFAULT 0,
+    fire_at TEXT NOT NULL,
+    sent_at TEXT,
+    channels TEXT,
+    read_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX notifications_owner_fire ON notifications(owner_id, fire_at);
+  CREATE INDEX notifications_pending ON notifications(sent_at) WHERE sent_at IS NULL;
+  `,
 ];

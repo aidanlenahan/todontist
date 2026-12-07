@@ -6,6 +6,10 @@ const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:MM');
 
 const notificationsShape = {
   push: z.boolean().default(true),
+  /** ntfy.sh: never, only when no push subscription took the message, or always */
+  ntfy: z.enum(['off', 'fallback', 'always']).default('fallback'),
+  /** Email each reminder to digestEmail (needs SMTP on the server) */
+  emailReminders: z.boolean().default(false),
   weeklyDigestEmail: z.boolean().default(true),
   weeklyDigestDay: weekday.default(7),
   dailyDigestEmail: z.boolean().default(false),

@@ -243,13 +243,15 @@ Done 2026-12-07. Code: `apps/web/src/shell/ProjectEditor.tsx`, `views/FiltersLab
 
 ## Phase 9 — Reminders & notifications
 
-- [ ] Server scheduler (in-process tick every 30 s, or `node-cron`) computing due reminders: absolute, relative to due time, recurring, auto-reminder default, reminder per recurring occurrence
-- [ ] Web Push via VAPID (`web-push` lib); subscription management UI per device; actions in notification: **Complete**, **Snooze 10 min / 1 h**, **Open**
-- [ ] iOS: PWA must be installed to Home Screen (iOS 16.4+) — onboarding hint
-- [ ] Optional channels: email (SMTP / Resend), ntfy.sh or Pushover as a fallback for reliability
-- [ ] Daily digest / morning overview / evening review notifications (configurable time)
-- [ ] Notification history panel (in-app inbox)
-- [ ] Note: "urgent" alarm-style reminders can't be done from a PWA — out of scope (ntfy high-priority is the closest)
+Done 2026-12-07. Code: `apps/server/src/notify/` (`plan.ts` pure scheduling, `service.ts` notifier, `channels.ts`), `routes/notify.ts`, web `notify.ts`, `shell/NotificationSettings.tsx`, push handlers in `sw.ts`.
+
+- [x] In-process scheduler (30 s tick, cursor in `meta`, 30 min catch-up after downtime): absolute, relative to the task's time, repeating reminders (rung, then moved to their next time so clients see it), the automatic default reminder (server-created since Phase 6), one ring per occurrence (unique key), same-moment reminders of a task ring once
+- [x] Web Push (VAPID, `web-push`): per-device subscriptions with a settings list (last used, last error, remove; expired ones dropped automatically), test button; notification actions **Complete** (recurring tasks advance), **Snooze 10 min / 1 h**, tap opens the task
+- [x] iOS: install-to-Home-Screen hint when push isn't available in Safari; PNG + apple-touch icons
+- [x] ntfy as off / fallback (only when no push reached a device) / always; email over SMTP (optional, `SMTP_URL`) for every reminder and daily/weekly digests
+- [x] Morning overview and evening review (configurable times); daily digest email at the morning time (7:00 default); weekly summary email on a chosen day
+- [x] Notification history in the bell (unread badge, mark read, complete/snooze, clear; kept 60 days)
+- Out of scope: alarm-style "urgent" reminders (ntfy priority 5 is the closest). ntfy notifications only open the app (their buttons can't get through Cloudflare Access).
 
 ## Phase 10 — Search & command palette
 

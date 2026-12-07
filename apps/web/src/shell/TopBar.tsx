@@ -3,10 +3,21 @@ import type { SettingsPatch } from '@todontist/sync';
 import { useEffect, useRef, useState } from 'react';
 import { run } from '../actions.js';
 import { client, useData } from '../data.js';
-import { navigate, useRoute } from '../router.js';
+import {
+  clearNotifications,
+  completeFromNotification,
+  markRead,
+  refreshNotifications,
+  snoozeNotification,
+  useNotificationPolling,
+  useNotifications,
+} from '../notify.js';
+import { navigate, openTask, useRoute } from '../router.js';
 import { ACCENTS, formatTheme, parseTheme, type Theme } from '../theme.js';
 import { Icon } from '../ui/icons.js';
 import { Popover, useAnchor } from '../ui/popover.js';
+import { showToast } from '../ui/toast.js';
+import { openNotificationSettings } from './NotificationSettings.js';
 import { openQuickAdd, toggleSidebar, useUi } from '../ui-state.js';
 
 export function TopBar() {
@@ -142,18 +153,41 @@ function SyncStatus() {
   );
 }
 
+/** Opens an app URL from a notification: tasks open as the detail modal over the current view. */
+export function openAppUrl(url: string): void {
+  const task = /^\/app\/task\/([^/?#]+)/.exec(url);
+  if (task) openTask(task[1]!);
+  else navigate(url);
+}
+
+function ago(iso: string, now: number): string {
+  const m = Math.round((now - Date.parse(iso)) / 60_000);
+  if (m < 1) return 'now';
+  if (m < 60) return `${m}m`;
+  if (m < 60 * 24) return `${Math.round(m / 60)}h`;
+  return `${Math.round(m / 1440)}d`;
+}
+
 function Notifications() {
   const menu = useAnchor();
+  const { items, unread, loaded } = useNotifications();
+  useNotificationPolling(openAppUrl);
+  const open = (e: React.MouseEvent<HTMLElement>) => {
+    if (!menu.anchor) void refreshNotifications();
+    menu.toggle(e);
+  };
+  const now = Date.now();
   return (
     <>
       <button
         type="button"
-        className="icon-btn"
-        aria-label="Notifications"
+        className="icon-btn bell"
+        aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
         title="Notifications"
-        onClick={menu.toggle}
+        onClick={open}
       >
         <Icon name="bell" />
+        {unread > 0 && <span className="bell-badge">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {menu.anchor && (
         <Popover
@@ -163,8 +197,87 @@ function Notifications() {
           label="Notifications"
           className="notif-pop"
         >
-          <p className="pop-title">Notifications</p>
-          <p className="muted">You’re all caught up.</p>
+          <div className="notif-head">
+            <p className="pop-title">Notifications</p>
+            {unread > 0 && (
+              <button type="button" className="link small" onClick={() => void markRead()}>
+                Mark all read
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Notification settings"
+              title="Notification settings"
+              onClick={() => {
+                menu.close();
+                openNotificationSettings();
+              }}
+            >
+              <Icon name="settings" size={16} />
+            </button>
+          </div>
+          {!loaded ? (
+            <p className="muted">Loading…</p>
+          ) : items.length === 0 ? (
+            <p className="muted">You’re all caught up.</p>
+          ) : (
+            <>
+              <ul className="notif-list">
+                {items.map((n) => (
+                  <li key={n.id} className={`notif-item ${n.readAt ? '' : 'unread'}`}>
+                    <button
+                      type="button"
+                      className="notif-open"
+                      onClick={() => {
+                        if (!n.readAt) void markRead([n.id]);
+                        menu.close();
+                        openAppUrl(n.url);
+                      }}
+                    >
+                      <span className="notif-title">{n.title}</span>
+                      {n.body && <span className="notif-body">{n.body}</span>}
+                    </button>
+                    <span className="notif-time" title={new Date(n.fireAt).toLocaleString()}>
+                      {ago(n.fireAt, now)}
+                    </span>
+                    {n.taskId && (
+                      <span className="notif-actions">
+                        <button
+                          type="button"
+                          className="link small"
+                          onClick={async () => {
+                            await completeFromNotification(n.id).catch(() => null);
+                            await refreshNotifications();
+                          }}
+                        >
+                          Complete
+                        </button>
+                        <button
+                          type="button"
+                          className="link small"
+                          onClick={async () => {
+                            const r = await snoozeNotification(n.id, 60).catch(() => null);
+                            if (r) showToast({ message: 'Snoozed for 1 hour' });
+                            await refreshNotifications();
+                          }}
+                        >
+                          Snooze 1 h
+                        </button>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className="link small notif-clear"
+                onClick={() => void clearNotifications()}
+              >
+                Clear history
+              </button>
+            </>
+          )}
         </Popover>
       )}
     </>
@@ -223,6 +336,16 @@ function SettingsMenu() {
             ))}
           </div>
           <hr className="menu-sep" />
+          <button
+            type="button"
+            className="menu-item"
+            onClick={() => {
+              menu.close();
+              openNotificationSettings();
+            }}
+          >
+            <Icon name="bell" size={16} /> Notifications…
+          </button>
           <label className="check-row">
             <input
               type="checkbox"
