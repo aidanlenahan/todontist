@@ -191,6 +191,14 @@ body,
 body {
   margin: 0;
   overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* No pinch or double-tap zoom (scrolling, and horizontal scrolling inside boards etc., still work). */
+html {
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 button,
@@ -377,6 +385,7 @@ select,
 main {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   outline: none;
 }
@@ -3835,4 +3844,21 @@ fieldset.field .swatches {
 }
 .notify-settings .btn.small {
   margin-top: 6px;
+}
+
+/* Phones: header controls wrap instead of running off the screen. */
+@media (max-width: 767px) {
+  .view-actions {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .range-pick {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .range-pick input {
+    min-width: 0;
+    flex: 1 1 120px;
+  }
 }
