@@ -14,3 +14,18 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   if (!res.ok) throw new Error(`API ${path} failed: ${res.status}`);
   return (await res.json()) as T;
 }
+
+export interface UploadedFile {
+  uploadId: string;
+  fileName: string;
+  fileType: string;
+  fileSize: number;
+  url: string;
+}
+
+/** Uploads a file (max 100 MB) and returns the attachment to put on a comment. */
+export async function uploadFile(file: File): Promise<UploadedFile> {
+  const body = new FormData();
+  body.append('file', file, file.name);
+  return apiFetch<UploadedFile>('/uploads', { method: 'POST', body });
+}

@@ -70,6 +70,7 @@ export function TaskEditor({
   autoFocus = true,
   footerStart,
   onPasteLines,
+  onPasteFiles,
 }: {
   initialText?: string;
   initialDescription?: string;
@@ -84,6 +85,8 @@ export function TaskEditor({
   footerStart?: ReactNode;
   /** Pasting several lines: add one task per line. */
   onPasteLines?: (lines: string[]) => void;
+  /** Pasting files: add a task per file with the file attached. */
+  onPasteFiles?: (files: File[]) => void;
 }) {
   const { state } = useData();
   const [text, setText] = useState(initialText);
@@ -247,6 +250,11 @@ export function TaskEditor({
   };
 
   const onPaste = async (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (onPasteFiles && e.clipboardData.files.length) {
+      e.preventDefault();
+      onPasteFiles([...e.clipboardData.files]);
+      return;
+    }
     const pasted = e.clipboardData.getData('text/plain');
     const lines = pasted
       .split(/\r?\n/)

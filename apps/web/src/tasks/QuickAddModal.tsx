@@ -2,7 +2,9 @@
 import { run, state } from '../actions.js';
 import { useData } from '../data.js';
 import { colorHex } from '../format.js';
+import { uploadFile } from '../api.js';
 import { Modal } from '../ui/dialog.js';
+import { dismissToast, showToast } from '../ui/toast.js';
 import { Icon } from '../ui/icons.js';
 import { closeQuickAdd, useUi, type QuickAddDefaults } from '../ui-state.js';
 import { addCommands, parseInput } from './add.js';
@@ -27,9 +29,36 @@ export function QuickAddModal() {
           addLines(lines, quickAdd.defaults);
           closeQuickAdd();
         }}
+        onPasteFiles={(files) => {
+          void addFileTasks(files, quickAdd.defaults);
+          closeQuickAdd();
+        }}
       />
     </Modal>
   );
+}
+
+/** One task per pasted file, named after the file, with the file attached as a comment. */
+export async function addFileTasks(files: File[], defaults?: QuickAddDefaults): Promise<void> {
+  const id = showToast({
+    message: `Uploading ${files.length > 1 ? `${files.length} files` : files[0]!.name}…`,
+    timeout: 0,
+  });
+  try {
+    for (const f of files) {
+      const attachment = await uploadFile(f);
+      const s = state();
+      const r = addCommands(parseInput(f.name, s, [{ start: 0, end: f.name.length }]), s, { defaults });
+      if (!r) continue;
+      run([...r.commands, { type: 'comment_add', args: { taskId: r.taskId, content: '', attachment } }], {
+        toast: 'Task added with attachment',
+      });
+    }
+  } catch (e) {
+    showToast({ message: `Upload failed: ${(e as Error).message}`, tone: 'error' });
+  } finally {
+    dismissToast(id);
+  }
 }
 
 export function addLines(lines: string[], defaults?: QuickAddDefaults): void {

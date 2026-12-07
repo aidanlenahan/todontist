@@ -6,7 +6,10 @@ import { combo, installKeyboard, isTyping, useKeys } from './keyboard.js';
 import { backgroundRoute, Link, navigate, useRoute, type Route } from './router.js';
 import { Sidebar } from './shell/Sidebar.js';
 import { TopBar } from './shell/TopBar.js';
+import { useTaskKeys } from './tasks/keys.js';
 import { QuickAddModal } from './tasks/QuickAddModal.js';
+import { SelectionBar } from './tasks/SelectionBar.js';
+import { TaskPopoverHost } from './tasks/TaskMenu.js';
 import { TaskModal } from './tasks/TaskModal.js';
 import { useThemeSetting } from './theme.js';
 import { DialogHost } from './ui/dialog.js';
@@ -39,6 +42,7 @@ export function App() {
   useThemeSetting(snap.state.settings.theme);
   useAutoTimezone();
   useShellKeys();
+  useTaskKeys();
 
   // The view under a task modal: where it was opened from, or the task's project on a deep link.
   const task = route.name === 'task' ? snap.state.tasks[route.id] : null;
@@ -70,7 +74,9 @@ export function App() {
           </main>
         </div>
         <MobileNav current={viewRoute} />
+        <SelectionBar />
         {route.name === 'task' && <TaskModal id={route.id} />}
+        <TaskPopoverHost />
         <QuickAddModal />
         <Toaster />
         <DialogHost />

@@ -38,9 +38,8 @@ export function TodayView() {
   const key = formatDate(today);
   useTitle('Today');
   const total = v.today.length + v.overdue.length;
-  const groups: TaskGroup[] = [];
-  if (v.overdue.length)
-    groups.push({
+  const overdue: TaskGroup[] = [
+    {
       key: 'overdue',
       title: (
         <span className="group-title-row">
@@ -48,20 +47,28 @@ export function TodayView() {
         </span>
       ),
       tasks: flatNodes(v.overdue),
-    });
-  groups.push({
-    key: 'today',
-    title: v.overdue.length ? dayHeading(today, today) : undefined,
-    tasks: flatNodes(v.today),
-    addDefaults: { dueDate: key },
-  });
+    },
+  ];
+  const todayGroups: TaskGroup[] = [
+    {
+      key: 'today',
+      title: v.overdue.length ? dayHeading(today, today) : undefined,
+      tasks: flatNodes(v.today),
+      addDefaults: { dueDate: key },
+    },
+  ];
   return (
     <>
       <ViewHeader title="Today" subtitle={total ? plural(total, 'task') : undefined} />
       {!synced && !total ? (
         <Loading />
       ) : (
-        <TaskList listId="today" groups={groups} options={{ showProject: true }} />
+        <>
+          {v.overdue.length > 0 && (
+            <TaskList listId="overdue" groups={overdue} options={{ showProject: true }} />
+          )}
+          <TaskList listId="today" mode="day" groups={todayGroups} options={{ showProject: true }} />
+        </>
       )}
       {synced && total === 0 && (
         <EmptyState art="today" title="Nothing due today">
@@ -286,7 +293,7 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
         </p>
       )}
       {project.description && <p className="view-desc">{project.description}</p>}
-      <TaskList listId={`project:${project.id}`} groups={groups} />
+      <TaskList listId={`project:${project.id}`} mode="project" groups={groups} />
       {total === 0 && v.groups.length === 1 && (
         <EmptyState art={inbox ? 'inbox' : 'project'} title={inbox ? 'Your inbox is empty' : 'No tasks yet'}>
           {inbox ? 'Tasks without a project land here.' : 'Add a task to get started.'}

@@ -182,18 +182,24 @@ marked + DOMPurify. Default look: calm neutral with a teal accent.
 
 ## Phase 5 — Tasks: list, editing, detail
 
-- [ ] Task row: checkbox colored by priority (ring style), content with rendered markdown & links, date chip (color rules), deadline chip, duration, recurring icon, labels, comment count, sub-task count `n/m`, section/project breadcrumb in cross-project views
-- [ ] Inline add at bottom/top (`A`/`Shift+A`), `Enter` saves + new below, `Shift+Enter`, `Ctrl+Enter` above
-- [ ] Inline edit (`Ctrl+E`), Quick Add highlighting while typing, autocomplete popovers for `#`, `/`, `%`, `@`, `!`
-- [ ] Task detail view (modal/side panel): content, description (markdown editor), project/section picker, date scheduler, deadline, duration, priority, labels, reminders, sub-tasks (add/reorder/complete, "show completed"), comments + attachments, activity for this task, prev/next task (`Ctrl+↑/↓`)
-- [ ] Complete animation + sound (setting); recurring completion advances date and logs occurrence; `Shift+click` = complete forever
-- [ ] Sub-tasks: indent/outdent (`Ctrl+]`/`[`, drag horizontally), collapse (`Shift+E`), 4-level limit, completing parent completes children
-- [ ] Drag & drop: reorder, into/out of sections, onto sidebar project (move), onto sub-task position; keyboard DnD (`Shift+Space`)
-- [ ] Multi-select (`X`, Ctrl/Shift+click) + toolbar: move, duplicate, delete, priority, date, labels, complete
-- [ ] Context menu (`.`/right-click): copy link, copy as markdown, duplicate, move, priority, schedule shortcuts (today/tomorrow/weekend/next week/no date/postpone), delete
-- [ ] Uncompletable `* ` tasks render without checkbox
-- [ ] Paste multiple lines ⇒ "add N tasks?" ; paste file ⇒ task with attachment
-- [ ] Markdown: bold/italic/strike/code/links in content; full GFM in description/comments (sanitized)
+Done 2026-12-07. Code: `apps/web/src/tasks/` (TaskList, TaskRow, TaskEditor, TaskModal, TaskMenu, pickers,
+SelectionBar, keys), `actions.tsx`, `dnd.tsx`, `selection.ts`. Lists render flat (depth = indentation) so one
+sortable list covers sub-tasks and sections.
+
+- [x] Task row: checkbox ring colored by priority, inline markdown + links, date chip (overdue/today/tomorrow/this week/later colors), deadline chip, duration, recurring icon, labels (link to label view), comment count, sub-task count `n/m`, project/section crumb in cross-project views, hover actions (edit, date, comments, more)
+- [x] Inline add at the end of each group / top (`A`/`Shift+A`), "Add task above/below", "Add sub-task"; `Enter` saves and opens the next editor right below; `Esc` closes
+- [x] Inline edit (`Ctrl+E`); Quick Add highlighting while typing (mirror under a transparent textarea), chips with × to keep a word as text, autocomplete for `#`, `/`, `@`/`%`, `!` (Enter accepts unless the name is already typed out; Tab always accepts)
+- [x] Task detail modal: name + description (markdown; click to edit), project/section, date (quick picks + typed date), deadline, duration, priority, labels, reminders (typed: `30m before`, `fri 9am`…), sub-tasks (add, reorder, nest, complete, show completed), comments (markdown, edit, delete) + attachments (button, paste, drop), activity for the task, prev/next (`Ctrl+↑/↓`), deep link opens over the task's project
+- [x] Complete animation + sound (setting); recurring tasks advance (`task_close`); `Shift+click` = complete forever
+- [x] Sub-tasks: indent/outdent (`Ctrl+]`/`[` on the focused task, otherwise back/forward), drag sideways, collapse (`Shift+E`), 4-level limit (drag is clamped; indent shows a toast)
+- [x] Drag & drop: reorder, across section headers, sideways to nest, onto a sidebar project or the Inbox (moves the selection if the task is in it); Today keeps a manual day order; keyboard drag (`Shift+Space`, arrows, `Space`)
+- [x] Multi-select (`X`, Ctrl/Shift+click) + toolbar: complete, date, move, priority, labels, duplicate, more, delete
+- [x] Context menu (`.`/right-click/⋯): open, add above/below/sub-task, date shortcuts (today/tomorrow/weekend/next week/postpone/no date/pick), priority, labels, move, indent/outdent, duplicate, copy link, copy as Markdown, complete / complete forever / reopen, delete (confirm)
+- [x] Task shortcuts: `J/K`/arrows, `Enter`, `Ctrl+E`, `E`, `T`, `Shift+T`, `1–4`, `Y`, `L`, `V`, `.`, `X`, `Shift+Delete`, `Ctrl+Shift+C`
+- [x] Uncompletable `* ` tasks render without a checkbox
+- [x] Paste multiple lines ⇒ "Add N tasks?"; paste a file ⇒ task named after it with the file attached
+- [x] Markdown: inline in names; full GFM in descriptions/comments; DOMPurify, links open in a new tab
+- Section header menu (rename, duplicate, archive, delete) is in; the rest of section management stays in Phase 7/8
 
 ## Phase 6 — Scheduler & date UI
 
