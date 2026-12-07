@@ -1,0 +1,73 @@
+/** Toasts: short status messages, optionally with one action (Undo). Announced politely. */
+import { useEffect, useSyncExternalStore } from 'react';
+
+export interface Toast {
+  id: number;
+  message: string;
+  action?: { label: string; run: () => void };
+  /** ms; 0 = stays until dismissed */
+  timeout: number;
+  tone?: 'info' | 'error';
+}
+
+let toasts: Toast[] = [];
+let nextId = 1;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+export function showToast(t: Omit<Toast, 'id' | 'timeout'> & { timeout?: number }): number {
+  const toast: Toast = { timeout: t.action ? 8000 : 4000, ...t, id: nextId++ };
+  // Keep at most three; a new undo toast replaces older undo toasts.
+  toasts = [...toasts.filter((x) => !(toast.action && x.action)).slice(-2), toast];
+  emit();
+  return toast.id;
+}
+
+export function dismissToast(id: number): void {
+  toasts = toasts.filter((t) => t.id !== id);
+  emit();
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+export function Toaster() {
+  const list = useSyncExternalStore(subscribe, () => toasts);
+  return (
+    <div className="toaster" role="status" aria-live="polite">
+      {list.map((t) => (
+        <ToastItem key={t.id} toast={t} />
+      ))}
+    </div>
+  );
+}
+
+function ToastItem({ toast }: { toast: Toast }) {
+  useEffect(() => {
+    if (!toast.timeout) return;
+    const id = setTimeout(() => dismissToast(toast.id), toast.timeout);
+    return () => clearTimeout(id);
+  }, [toast]);
+  return (
+    <div className={`toast ${toast.tone === 'error' ? 'toast-error' : ''}`}>
+      <span>{toast.message}</span>
+      {toast.action && (
+        <button
+          type="button"
+          className="toast-action"
+          onClick={() => {
+            toast.action!.run();
+            dismissToast(toast.id);
+          }}
+        >
+          {toast.action.label}
+        </button>
+      )}
+      <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => dismissToast(toast.id)}>
+        ×
+      </button>
+    </div>
+  );
+}

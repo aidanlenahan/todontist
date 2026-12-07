@@ -1,0 +1,191 @@
+/**
+ * Popovers and menus rendered in a portal, positioned next to an anchor element or a point
+ * (context menus). Outside click and Esc close them; menus get arrow-key navigation.
+ */
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Icon, type IconName } from './icons.js';
+
+export type Anchor = HTMLElement | { x: number; y: number };
+
+function anchorRect(a: Anchor): DOMRect {
+  if (a instanceof HTMLElement) return a.getBoundingClientRect();
+  return new DOMRect(a.x, a.y, 0, 0);
+}
+
+export function Popover({
+  anchor,
+  onClose,
+  children,
+  className,
+  placement = 'bottom-start',
+  label,
+  role = 'dialog',
+}: {
+  anchor: Anchor;
+  onClose: () => void;
+  children: ReactNode;
+  className?: string;
+  placement?: 'bottom-start' | 'bottom-end' | 'right-start';
+  label?: string;
+  role?: 'dialog' | 'menu' | 'listbox';
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const r = anchorRect(anchor);
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    let left = placement === 'bottom-end' ? r.right - w : placement === 'right-start' ? r.right + 4 : r.left;
+    let top = placement === 'right-start' ? r.top : r.bottom + 4;
+    if (left + w > innerWidth - 8) left = Math.max(8, innerWidth - w - 8);
+    if (left < 8) left = 8;
+    if (top + h > innerHeight - 8) top = Math.max(8, (anchor instanceof HTMLElement ? r.top : top) - h - 4);
+    setPos({ top, left });
+  }, [anchor, placement]);
+
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (ref.current?.contains(t)) return;
+      if (anchor instanceof HTMLElement && anchor.contains(t)) return;
+      onClose();
+    };
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+        if (anchor instanceof HTMLElement) anchor.focus();
+      }
+    };
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('keydown', key, true);
+    return () => {
+      document.removeEventListener('pointerdown', down, true);
+      document.removeEventListener('keydown', key, true);
+    };
+  }, [anchor, onClose]);
+
+  // Inside an open <dialog> the portal must live in the dialog to stay in the top layer.
+  const host = (anchor instanceof HTMLElement && anchor.closest('dialog')) || document.body;
+  return createPortal(
+    <div
+      ref={ref}
+      className={`popover ${className ?? ''}`}
+      role={role}
+      aria-label={label}
+      style={pos ? { top: pos.top, left: pos.left } : { visibility: 'hidden', top: 0, left: 0 }}
+    >
+      {children}
+    </div>,
+    host,
+  );
+}
+
+export interface MenuItem {
+  label: string;
+  icon?: IconName;
+  hint?: string;
+  danger?: boolean;
+  disabled?: boolean;
+  checked?: boolean;
+  onSelect: () => void;
+}
+
+export type MenuEntry = MenuItem | 'separator' | { heading: string } | { custom: ReactNode };
+
+export function Menu({
+  anchor,
+  items,
+  onClose,
+  label,
+  placement,
+}: {
+  anchor: Anchor;
+  items: MenuEntry[];
+  onClose: () => void;
+  label: string;
+  placement?: 'bottom-start' | 'bottom-end' | 'right-start';
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus();
+  }, []);
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const items = [
+      ...(listRef.current?.querySelectorAll<HTMLElement>(
+        '[role="menuitem"]:not([disabled]), [role="menuitemcheckbox"]',
+      ) ?? []),
+    ];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'ArrowDown') items[(i + 1) % items.length]?.focus();
+    else if (e.key === 'ArrowUp') items[(i - 1 + items.length) % items.length]?.focus();
+    else if (e.key === 'Home') items[0]?.focus();
+    else if (e.key === 'End') items.at(-1)?.focus();
+    else if (e.key === 'Tab') onClose();
+    else return;
+    e.preventDefault();
+  };
+
+  return (
+    <Popover
+      anchor={anchor}
+      onClose={onClose}
+      role="menu"
+      label={label}
+      placement={placement}
+      className="menu"
+    >
+      <div ref={listRef} onKeyDown={onKeyDown}>
+        {items.map((it, i) => {
+          if (it === 'separator') return <hr key={i} className="menu-sep" />;
+          if ('heading' in it)
+            return (
+              <div key={i} className="menu-heading" role="presentation">
+                {it.heading}
+              </div>
+            );
+          if ('custom' in it) return <div key={i}>{it.custom}</div>;
+          return (
+            <button
+              key={i}
+              type="button"
+              role={it.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'}
+              aria-checked={it.checked}
+              className={`menu-item ${it.danger ? 'danger' : ''}`}
+              disabled={it.disabled}
+              tabIndex={-1}
+              onClick={() => {
+                onClose();
+                it.onSelect();
+              }}
+            >
+              {it.icon ? <Icon name={it.icon} size={16} /> : <span className="menu-icon-space" />}
+              <span className="menu-label">{it.label}</span>
+              {it.checked && <Icon name="check" size={16} />}
+              {it.hint && <kbd className="menu-hint">{it.hint}</kbd>}
+            </button>
+          );
+        })}
+      </div>
+    </Popover>
+  );
+}
+
+/** State helper: `const m = useAnchor(); <button onClick={m.toggle}>; {m.anchor && <Menu anchor={m.anchor} …/>}` */
+export function useAnchor() {
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
+  return {
+    anchor,
+    open: (a: Anchor) => setAnchor(a),
+    close: () => setAnchor(null),
+    toggle: (e: { currentTarget: HTMLElement }) => {
+      const el = e.currentTarget;
+      setAnchor((cur) => (cur ? null : el));
+    },
+  };
+}

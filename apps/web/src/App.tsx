@@ -1,53 +1,140 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { APP_NAME, parseQuickAdd, type Task } from '@todontist/core';
-import { dateContext, todayView, type NewCommand } from '@todontist/client';
-import { client, signInAgain, startClient, useData, useNow } from './data.js';
+/** The app shell: sidebar, top bar, the routed view, task modal, Quick Add, toasts and dialogs. */
+import { useEffect } from 'react';
+import { client, signInAgain, startClient, useData } from './data.js';
+import { DndRoot } from './dnd.js';
+import { combo, installKeyboard, isTyping, useKeys } from './keyboard.js';
+import { backgroundRoute, Link, navigate, useRoute, type Route } from './router.js';
+import { Sidebar } from './shell/Sidebar.js';
+import { TopBar } from './shell/TopBar.js';
+import { QuickAddModal } from './tasks/QuickAddModal.js';
+import { TaskModal } from './tasks/TaskModal.js';
+import { useThemeSetting } from './theme.js';
+import { DialogHost } from './ui/dialog.js';
+import { Icon } from './ui/icons.js';
+import { Toaster } from './ui/toast.js';
+import { closeDrawerOnMobile, openQuickAdd, toggleSidebar, useUi } from './ui-state.js';
+import {
+  ActivityView,
+  CompletedView,
+  FilterView,
+  FiltersLabelsView,
+  LabelView,
+  NotFound,
+  ProjectView,
+  SearchView,
+  TodayView,
+  UpcomingView,
+} from './views/views.js';
 
-/**
- * Phase 3 placeholder screen: proves the offline-first data layer end to end (Quick Add, Today,
- * complete, delete, undo, sync status). The real app shell arrives in Phase 4.
- */
 export function App() {
   useEffect(() => {
     startClient();
+    installKeyboard();
     // Drop the re-auth marker from the URL after Access sent us back.
     if (location.search.includes('reauth=')) history.replaceState(null, '', location.pathname);
   }, []);
   const snap = useData();
-  const now = useNow();
-  const [toast, setToast] = useState<string | null>(null);
+  const { route, background } = useRoute();
+  const { sidebarOpen } = useUi();
+  useThemeSetting(snap.state.settings.theme);
+  useAutoTimezone();
+  useShellKeys();
 
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(null), 10_000);
-    return () => clearTimeout(id);
-  }, [toast]);
+  // The view under a task modal: where it was opened from, or the task's project on a deep link.
+  const task = route.name === 'task' ? snap.state.tasks[route.id] : null;
+  const viewRoute: Route =
+    route.name === 'task'
+      ? background
+        ? backgroundRoute(background)
+        : task
+          ? { name: 'project', id: task.projectId }
+          : { name: 'home' }
+      : route;
 
-  const run = (cmds: NewCommand | NewCommand[]) => {
-    client.dispatch(cmds);
-    setToast(client.getSnapshot().undo?.label ?? null);
-  };
-
-  const { state } = snap;
-  const today = todayView(state, now);
+  useEffect(closeDrawerOnMobile, [viewRoute.name]);
 
   return (
-    <main className="shell">
-      <header className="top">
-        <h1>{APP_NAME}</h1>
-        <SyncBadge />
-      </header>
+    <DndRoot>
+      <div className={`app ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
+        <a href="#main" className="skip-link">
+          Skip to content
+        </a>
+        <Sidebar />
+        <div className="main-col">
+          <TopBar />
+          <Banners />
+          <main id="main" tabIndex={-1} aria-labelledby="view-title">
+            <div className="view">
+              <View route={viewRoute} />
+            </div>
+          </main>
+        </div>
+        <MobileNav current={viewRoute} />
+        {route.name === 'task' && <TaskModal id={route.id} />}
+        <QuickAddModal />
+        <Toaster />
+        <DialogHost />
+      </div>
+    </DndRoot>
+  );
+}
 
+function View({ route }: { route: Route }) {
+  const { state } = useData();
+  const r: Route = route.name === 'home' ? homeRoute(state.settings.homeView) : route;
+  switch (r.name) {
+    case 'inbox': {
+      const inbox = Object.values(state.projects).find((p) => p.isInbox);
+      return <ProjectView id={inbox?.id ?? null} inbox />;
+    }
+    case 'today':
+      return <TodayView />;
+    case 'upcoming':
+      return <UpcomingView date={r.date} />;
+    case 'project': {
+      const p = state.projects[r.id];
+      return <ProjectView key={r.id} id={r.id} inbox={p?.isInbox} />;
+    }
+    case 'label':
+      return <LabelView key={r.label} label={r.label} />;
+    case 'filter':
+      return <FilterView key={r.id} id={r.id} />;
+    case 'filters-labels':
+      return <FiltersLabelsView />;
+    case 'completed':
+      return <CompletedView />;
+    case 'activity':
+      return <ActivityView />;
+    case 'search':
+      return <SearchView q={r.q} />;
+    default:
+      return <NotFound />;
+  }
+}
+
+function homeRoute(home: string): Route {
+  if (home.startsWith('project:')) return { name: 'project', id: home.slice(8) };
+  if (home.startsWith('filter:')) return { name: 'filter', id: home.slice(7) };
+  if (home.startsWith('label:')) return { name: 'label', label: home.slice(6) };
+  if (home === 'inbox') return { name: 'inbox' };
+  if (home === 'upcoming') return { name: 'upcoming', date: null };
+  return { name: 'today' };
+}
+
+function Banners() {
+  const snap = useData();
+  return (
+    <>
       {snap.status === 'expired' && (
-        <p className="banner" role="alert">
+        <p className="banner banner-top" role="alert">
           Your sign-in expired. Changes are saved on this device.{' '}
-          <button type="button" onClick={signInAgain}>
+          <button type="button" className="btn small" onClick={signInAgain}>
             Sign in again
           </button>
         </p>
       )}
       {snap.failures.length > 0 && (
-        <div className="banner" role="alert">
+        <div className="banner banner-top" role="alert">
           <p>
             {snap.failures.length} change{snap.failures.length > 1 ? 's were' : ' was'} refused by the server
             and undone:
@@ -55,165 +142,94 @@ export function App() {
           <ul>
             {snap.failures.map((f) => (
               <li key={f.uuid}>
-                {f.type}: {f.error.error}
+                {f.type.replace(/_/g, ' ')}: {f.error.error}
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => client.dismissFailures()}>
+          <button type="button" className="btn small" onClick={() => client.dismissFailures()}>
             Dismiss
           </button>
         </div>
       )}
-
-      <QuickAdd onAdd={run} now={now} />
-
-      {!snap.synced && snap.ready && <p className="muted">Loading your tasks…</p>}
-      {today.overdue.length > 0 && <TaskList title="Overdue" tasks={today.overdue} onRun={run} />}
-      <TaskList title="Today" tasks={today.today} onRun={run} empty="Nothing due today." />
-
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-          <button
-            type="button"
-            onClick={() => {
-              client.undo();
-              setToast(null);
-            }}
-          >
-            Undo
-          </button>
-        </div>
-      )}
-    </main>
+    </>
   );
 }
 
-function SyncBadge() {
-  const snap = useData();
-  const label =
-    snap.status === 'syncing'
-      ? 'Syncing…'
-      : snap.status === 'offline'
-        ? 'Offline'
-        : snap.status === 'expired'
-          ? 'Signed out'
-          : snap.status === 'error'
-            ? 'Can’t reach server'
-            : snap.status === 'starting'
-              ? 'Starting…'
-              : 'Synced';
+function MobileNav({ current }: { current: Route }) {
+  const item = (to: Route, icon: 'inbox' | 'today' | 'upcoming' | 'search', label: string) => (
+    <Link
+      to={to}
+      className={`mnav-item ${current.name === to.name ? 'active' : ''}`}
+      aria-current={current.name === to.name ? 'page' : undefined}
+    >
+      <Icon name={icon} />
+      <span>{label}</span>
+    </Link>
+  );
   return (
-    <p className="sync" title={snap.statusMessage ?? undefined}>
-      {label}
-      {snap.pendingCount > 0 && ` · ${snap.pendingCount} to send`}{' '}
-      <button type="button" className="link" onClick={() => void client.resyncEverything()}>
-        Resync everything
+    <>
+      <nav className="mobile-nav" aria-label="Quick navigation">
+        {item({ name: 'inbox' }, 'inbox', 'Inbox')}
+        {item({ name: 'today' }, 'today', 'Today')}
+        {item({ name: 'upcoming', date: null }, 'upcoming', 'Upcoming')}
+        {item({ name: 'search', q: '' }, 'search', 'Search')}
+        <button type="button" className="mnav-item" onClick={toggleSidebar}>
+          <Icon name="menu" />
+          <span>Browse</span>
+        </button>
+      </nav>
+      <button type="button" className="fab" aria-label="Add task" onClick={() => openQuickAdd()}>
+        <Icon name="plus" size={26} />
       </button>
-    </p>
+    </>
   );
 }
 
-function QuickAdd({ onAdd, now }: { onAdd: (c: NewCommand | NewCommand[]) => void; now: Date }) {
-  const { state } = useData();
-  const [text, setText] = useState('');
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!text.trim()) return;
-    const r = parseQuickAdd(text, {
-      ...dateContext(state.settings, now),
-      projects: Object.values(state.projects).filter((p) => !p.isArchived),
-      sections: Object.values(state.sections),
-      labels: Object.values(state.labels).map((l) => l.name),
-      smartDates: state.settings.smartDateRecognition,
-    });
-    if (!r.content) return;
-    const cmds: NewCommand[] = [];
-    let projectId = r.project?.id ?? undefined;
-    if (r.project && !projectId) {
-      projectId = `new-${Date.now()}`;
-      cmds.push({ type: 'project_add', args: { name: r.project.name }, tempId: projectId });
+/** Sets the account timezone from the browser while it's still the default. */
+function useAutoTimezone() {
+  const { state, synced } = useData();
+  useEffect(() => {
+    if (!synced) return;
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz && state.settings.timezone === 'UTC' && tz !== 'UTC' && tz !== 'Etc/UTC') {
+      client.dispatch({ type: 'settings_update', args: { timezone: tz } }, { undo: false });
     }
-    const taskId = `task-${Date.now()}`;
-    cmds.push({
-      type: 'task_add',
-      tempId: taskId,
-      args: {
-        content: r.content,
-        ...(projectId ? { projectId } : {}),
-        ...(r.section?.id ? { sectionId: r.section.id } : {}),
-        ...(r.priority ? { priority: r.priority } : {}),
-        ...(r.labels.length ? { labels: r.labels } : {}),
-        ...(r.due ? { due: r.due } : {}),
-        ...(r.deadline ? { deadline: { date: r.deadline } } : {}),
-        ...(r.duration ? { duration: r.duration } : {}),
-      },
-    });
-    for (const rem of r.reminders) {
-      cmds.push({
-        type: 'reminder_add',
-        args:
-          rem.type === 'relative'
-            ? { taskId, type: 'relative', minuteOffset: rem.minuteOffset }
-            : { taskId, type: 'absolute', due: rem.due },
-      });
-    }
-    onAdd(cmds);
-    setText('');
-  };
-
-  return (
-    <form className="quick-add" onSubmit={submit}>
-      <input
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="Add a task: Buy milk tomorrow 5pm #Home p1"
-        aria-label="Quick add"
-      />
-      <button type="submit">Add</button>
-    </form>
-  );
+  }, [synced, state.settings.timezone]);
 }
 
-function TaskList({
-  title,
-  tasks,
-  onRun,
-  empty,
-}: {
-  title: string;
-  tasks: Task[];
-  onRun: (c: NewCommand) => void;
-  empty?: string;
-}) {
-  return (
-    <section>
-      <h2>{title}</h2>
-      {tasks.length === 0 && empty && <p className="muted">{empty}</p>}
-      <ul className="tasks">
-        {tasks.map((t) => (
-          <li key={t.id} className={`p${t.priority}`}>
-            <input
-              type="checkbox"
-              aria-label={`Complete ${t.content}`}
-              checked={false}
-              disabled={t.content.startsWith('* ')}
-              onChange={() => onRun({ type: 'task_close', args: { id: t.id } })}
-            />
-            <span className="content">{t.content}</span>
-            {t.due && <span className="due">{t.due.string || t.due.date}</span>}
-            <button
-              type="button"
-              className="link"
-              aria-label={`Delete ${t.content}`}
-              onClick={() => onRun({ type: 'task_delete', args: { id: t.id } })}
-            >
-              Delete
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+function useShellKeys() {
+  useKeys((e) => {
+    const k = combo(e);
+    const go = (r: Route) => {
+      navigate(r);
+      return true;
+    };
+    if (k === 'ctrl+1') return go({ name: 'inbox' });
+    if (k === 'ctrl+2') return go({ name: 'today' });
+    if (k === 'ctrl+3') return go({ name: 'upcoming', date: null });
+    if (k === 'ctrl+4') return go({ name: 'filters-labels' });
+    if (isTyping(e)) return false;
+    if (k === 'm') {
+      toggleSidebar();
+      return true;
+    }
+    if (k === 'q') {
+      openQuickAdd();
+      return true;
+    }
+    if (k === '/' || k === 'f') {
+      document.getElementById('global-search')?.focus();
+      return true;
+    }
+    // Back/forward; task lists take these keys first for indent/outdent when a task is focused.
+    if (k === 'ctrl+[') {
+      history.back();
+      return true;
+    }
+    if (k === 'ctrl+]') {
+      history.forward();
+      return true;
+    }
+    return false;
+  });
 }

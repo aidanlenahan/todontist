@@ -166,13 +166,19 @@ The UI is still a placeholder screen (Quick Add + Today list); Phase 4 builds th
 
 ## Phase 4 — App shell & navigation (web)
 
-- [ ] Layout: collapsible sidebar (`M`), top bar (search, quick add, notifications, settings, sync status), main view, right-side/modal task detail
-- [ ] Sidebar: Search, Inbox, Today, Upcoming, Filters & Labels, Completed/Activity, Favorites, Projects tree (drag reorder + nest, collapse, counts, color dots, archived toggle)
-- [ ] Routing with deep links: `/app/today`, `/app/project/:id`, `/app/task/:id`, `/app/label/:name`, `/app/filter/:id`, `/app/upcoming?date=`; back/forward (`Ctrl+[`/`]`)
-- [ ] Theming: light/dark/auto + several accent themes; CSS variables; respect `prefers-reduced-motion`
-- [ ] Responsive: sidebar becomes drawer < 768px; bottom nav + FAB on mobile
-- [ ] Toast system (undo), confirm dialogs, empty states with illustrations (original art)
-- [ ] Accessibility: full keyboard paths, ARIA for tree/list/grid, focus rings, screen-reader announcements for DnD
+Done 2026-12-07 (22 new tests; 546 in the repo). Lean stack instead of the Phase 0 table: plain CSS variables,
+a small typed router (`apps/web/src/router.ts`), the sync client through `useSyncExternalStore`, dnd-kit,
+marked + DOMPurify. Default look: calm neutral with a teal accent.
+
+- [x] Layout: collapsible sidebar (`M`), top bar (search, quick add, notifications, settings, sync status), main view, task detail as a centered modal
+- [x] Sidebar: Search, Inbox, Today, Upcoming, Filters & Labels, Completed (+ Activity log), Favorites (projects, labels, filters), Projects tree (drag to reorder and nest, collapse, counts, color dots, archived toggle, project menu)
+- [x] Routing with deep links: `/app/today`, `/app/inbox`, `/app/project/:id`, `/app/task/:id` (modal over the view it was opened from), `/app/label/:name`, `/app/filter/:id`, `/app/upcoming?date=`, `/app/search?q=`, `/app/completed`, `/app/activity`; back/forward (`Ctrl+[`/`]`); `Ctrl+1–4`; home view from settings
+- [x] Theming: light/dark/auto + 8 accents, stored in `settings.theme` as `mode:accent` and cached for first paint; CSS variables; `prefers-reduced-motion`
+- [x] Responsive: sidebar becomes a drawer < 768px; bottom nav + FAB on mobile
+- [x] Toast system (undo), confirm/prompt dialogs on `<dialog>`, empty states with original SVG art
+- [x] Accessibility: skip link, tree/treeitem roles, focus rings, `aria-current`, live toasts, screen-reader announcements for drag and drop — full keyboard paths finish in Phase 5/11
+- [x] Timezone is taken from the browser while the setting is still the default (UTC)
+- Placeholders until their phases: notifications popover (9), settings popover has theme/time format/counts/sound only (12), search is a plain client-side match (10)
 
 ## Phase 5 — Tasks: list, editing, detail
 

@@ -11,6 +11,7 @@ import {
   type Persistence,
 } from '@todontist/client';
 import { DexiePersistence } from '@todontist/client/dexie';
+import { remapUrlId } from './router.js';
 
 export const BACKGROUND_SYNC_TAG = 'todontist-sync';
 
@@ -33,12 +34,8 @@ export const client = new SyncClient({
   transport: new HttpTransport(),
   persistence: persistence(),
   onOffline: () => void requestBackgroundSync(),
-  onIdRemap: (tempId, realId) => {
-    // Keep URLs pointing at objects created offline (routing arrives in Phase 4).
-    if (location.pathname.includes(tempId)) {
-      history.replaceState(history.state, '', location.pathname.replace(tempId, realId) + location.search);
-    }
-  },
+  // Keep URLs pointing at objects created offline.
+  onIdRemap: (tempId, realId) => remapUrlId(tempId, realId),
 });
 
 let started = false;
