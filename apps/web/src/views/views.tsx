@@ -21,7 +21,6 @@ import {
   filterView,
   labelView,
   projectView,
-  sortedLabels,
   taskTree,
   todayView,
   upcomingView,
@@ -38,9 +37,11 @@ import { TaskList, type TaskGroup } from '../tasks/TaskList.js';
 import { openTaskPopover } from '../tasks/TaskMenu.js';
 import { sectionBuckets, type Bucket } from './arrange.js';
 import { DisplayMenu } from './DisplayMenu.js';
+import { openFilterEditor, openLabelEditor } from './FiltersLabels.js';
 import { TaskLayout } from './Layout.js';
 import { useViewOptions } from './view-options.js';
-import { promptDialog } from '../ui/dialog.js';
+import { ProjectMark, sectionLimitReached } from '../shell/ProjectEditor.js';
+import { confirmDialog, promptDialog } from '../ui/dialog.js';
 import { EmptyState } from '../ui/empty.js';
 import { Icon } from '../ui/icons.js';
 import { Menu, useAnchor, type MenuEntry } from '../ui/popover.js';
@@ -407,7 +408,12 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
   const v = id ? projectView(state, id) : null;
   const menu = useAnchor();
   const viewKey = inbox ? 'inbox' : `project:${id}`;
-  const opts = useViewOptions(viewKey, 'project');
+  const stored = useViewOptions(viewKey, 'project');
+  const opts = useMemo(
+    () => (project ? { ...stored, layout: project.viewStyle } : stored),
+    [stored, project],
+  );
+  const [showArchived, setShowArchived] = useState(false);
   useTitle(inbox ? 'Inbox' : (project?.name ?? 'Project'));
 
   // A link to a section (#section-<id>) scrolls to it.
@@ -420,6 +426,13 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
   const all = activeTasks(state);
   const tasks = useMemo(() => (id ? all.filter((t) => t.projectId === id).sort(byOrder) : []), [all, id]);
   const sections = useMemo(() => (v ? v.groups.flatMap((g) => (g.section ? [g.section] : [])) : []), [v]);
+  const archivedSections = useMemo(
+    () =>
+      Object.values(state.sections)
+        .filter((x) => x.projectId === id && x.isArchived)
+        .sort(byOrder),
+    [state.sections, id],
+  );
 
   if (!project || !v) {
     if (!synced) return <Loading />;
@@ -438,12 +451,21 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
     <>
       <ViewHeader
         title={inbox ? 'Inbox' : project.name}
-        icon={
-          inbox ? undefined : <span className="dot dot-lg" style={{ background: colorHex(project.color) }} />
-        }
+        icon={inbox ? undefined : <ProjectMark project={project} large />}
         actions={
           <>
-            <DisplayMenu viewKey={viewKey} kind="project" opts={opts} />
+            <DisplayMenu
+              viewKey={viewKey}
+              kind="project"
+              opts={opts}
+              onLayout={(viewStyle) =>
+                viewStyle !== project.viewStyle &&
+                run(
+                  { type: 'project_update', args: { id: project.id, viewStyle } },
+                  { toast: false, undo: false },
+                )
+              }
+            />
             <button type="button" className="icon-btn" aria-label="Project actions" onClick={menu.toggle}>
               <Icon name="dots" />
             </button>
@@ -463,7 +485,8 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
                         label: 'Section name',
                         confirmLabel: 'Add',
                       });
-                      if (name) run({ type: 'section_add', args: { projectId: project.id, name } });
+                      if (name && !sectionLimitReached(project.id))
+                        run({ type: 'section_add', args: { projectId: project.id, name } });
                     },
                   },
                   { label: 'Print', icon: 'print', hint: 'Ctrl+P', onSelect: () => window.print() },
@@ -501,6 +524,49 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
         sections={sections}
         completed={{ projectId: project.id, match: () => true }}
       />
+      {archivedSections.length > 0 && opts.layout === 'list' && (
+        <section className="archived-sections">
+          <button type="button" className="link small" onClick={() => setShowArchived((v) => !v)}>
+            {showArchived ? 'Hide archived sections' : `Show archived sections (${archivedSections.length})`}
+          </button>
+          {showArchived && (
+            <ul className="fl-list">
+              {archivedSections.map((sec) => (
+                <li key={sec.id} className="fl-item">
+                  <Icon name="archive" />
+                  <span className="nav-label">{sec.name}</span>
+                  <button
+                    type="button"
+                    className="link small"
+                    onClick={() => run({ type: 'section_unarchive', args: { id: sec.id } })}
+                  >
+                    Unarchive
+                  </button>
+                  <button
+                    type="button"
+                    className="link small danger"
+                    onClick={async () => {
+                      const ok = await confirmDialog({
+                        title: 'Delete section?',
+                        body: (
+                          <>
+                            <strong>{sec.name}</strong> will be deleted with its (completed) tasks.
+                          </>
+                        ),
+                        confirmLabel: 'Delete',
+                        danger: true,
+                      });
+                      if (ok) run({ type: 'section_delete', args: { id: sec.id } });
+                    }}
+                  >
+                    Delete
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       {total === 0 && sections.length === 0 && opts.layout === 'list' && (
         <EmptyState art={inbox ? 'inbox' : 'project'} title={inbox ? 'Your inbox is empty' : 'No tasks yet'}>
           {inbox ? 'Tasks without a project land here.' : 'Add a task to get started.'}
@@ -530,7 +596,20 @@ export function LabelView({ label }: { label: string }) {
         title={name}
         icon={<Icon name="label" size={22} style={{ color: colorHex(meta?.color) }} />}
         subtitle={tasks.length ? plural(tasks.length, 'task') : undefined}
-        actions={<DisplayMenu viewKey={viewKey} kind="label" opts={opts} />}
+        actions={
+          <>
+            <DisplayMenu viewKey={viewKey} kind="label" opts={opts} />
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Edit label"
+              title={meta ? 'Edit label' : 'Set up label'}
+              onClick={() => openLabelEditor(meta, meta ? undefined : name)}
+            >
+              <Icon name="edit" />
+            </button>
+          </>
+        }
       />
       <TaskLayout
         viewKey={viewKey}
@@ -597,7 +676,20 @@ export function FilterView({ id }: { id: Id }) {
         title={filter.name}
         icon={<Icon name="filter" size={22} style={{ color: colorHex(filter.color) }} />}
         subtitle={<code className="query">{filter.query}</code>}
-        actions={<DisplayMenu viewKey={viewKey} kind="filter" opts={opts} />}
+        actions={
+          <>
+            <DisplayMenu viewKey={viewKey} kind="filter" opts={opts} />
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Edit filter"
+              title="Edit filter"
+              onClick={() => openFilterEditor(filter)}
+            >
+              <Icon name="edit" />
+            </button>
+          </>
+        }
       />
       {!v.ok ? (
         <p className="banner" role="alert">
@@ -623,91 +715,7 @@ export function FilterView({ id }: { id: Id }) {
   );
 }
 
-// ── Filters & Labels ────────────────────────────────────────────────────────
-
-export function FiltersLabelsView() {
-  const { state } = useData();
-  const now = useNow();
-  useTitle('Filters & Labels');
-  const filters = Object.values(state.filters).sort(byOrder);
-  const labels = sortedLabels(state.labels);
-  const counts = new Map<string, number>();
-  for (const t of activeTasks(state))
-    for (const l of t.labels) counts.set(l.toLowerCase(), (counts.get(l.toLowerCase()) ?? 0) + 1);
-
-  return (
-    <>
-      <ViewHeader title="Filters & Labels" />
-      <section className="fl-section">
-        <header className="group-head">
-          <h2>Filters</h2>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Add filter"
-            onClick={async () => {
-              const name = await promptDialog({ title: 'Add filter', label: 'Name', confirmLabel: 'Next' });
-              if (!name) return;
-              const query = await promptDialog({
-                title: `Query for “${name}”`,
-                label: 'Query (e.g. today | overdue)',
-                confirmLabel: 'Add',
-              });
-              if (query) run({ type: 'filter_add', args: { name, query } });
-            }}
-          >
-            <Icon name="plus" size={16} />
-          </button>
-        </header>
-        {filters.length === 0 && <p className="muted">No filters yet.</p>}
-        <ul className="fl-list">
-          {filters.map((f) => {
-            const v = filterView(state, f.query, now);
-            const n = v.ok ? v.groups.reduce((s, g) => s + g.tasks.length, 0) : null;
-            return (
-              <li key={f.id}>
-                <Link to={{ name: 'filter', id: f.id }} className="fl-item">
-                  <Icon name="filter" style={{ color: colorHex(f.color) }} />
-                  <span className="nav-label">{f.name}</span>
-                  <code className="query">{f.query}</code>
-                  {n !== null ? <span className="nav-count">{n || ''}</span> : <Icon name="warn" size={16} />}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-      <section className="fl-section">
-        <header className="group-head">
-          <h2>Labels</h2>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Add label"
-            onClick={async () => {
-              const name = await promptDialog({ title: 'Add label', label: 'Name', confirmLabel: 'Add' });
-              if (name) run({ type: 'label_add', args: { name: name.replace(/^[@%]/, '') } });
-            }}
-          >
-            <Icon name="plus" size={16} />
-          </button>
-        </header>
-        {labels.length === 0 && <p className="muted">No labels yet.</p>}
-        <ul className="fl-list">
-          {labels.map((l) => (
-            <li key={l.id}>
-              <Link to={{ name: 'label', label: l.name }} className="fl-item">
-                <Icon name="label" style={{ color: colorHex(l.color) }} />
-                <span className="nav-label">{l.name}</span>
-                <span className="nav-count">{counts.get(l.name.toLowerCase()) || ''}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </>
-  );
-}
+export { FiltersLabelsView } from './FiltersLabels.js';
 
 // ── Completed & Activity ────────────────────────────────────────────────────
 

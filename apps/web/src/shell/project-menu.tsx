@@ -1,42 +1,44 @@
-/** Project actions for the sidebar and the project header. The full project editor comes in Phase 8. */
+/** Project actions for the sidebar and the project header. */
 import type { Project } from '@todontist/core';
 import { copyText, run, state } from '../actions.js';
 import { absoluteUrl, navigate, useRoute } from '../router.js';
-import { confirmDialog, promptDialog } from '../ui/dialog.js';
+import { exportProject, openTemplates, saveAsTemplate } from '../templates/TemplatesDialog.js';
+import { confirmDialog } from '../ui/dialog.js';
 import type { MenuEntry } from '../ui/popover.js';
+import { openProjectEditor } from './ProjectEditor.js';
 
 export async function addProject(parentId: string | null = null): Promise<void> {
-  const name = await promptDialog({
-    title: parentId ? 'Add sub-project' : 'Add project',
-    label: 'Name',
-    confirmLabel: 'Add',
-  });
-  if (!name) return;
-  const [id] = run(
-    { type: 'project_add', args: { name, ...(parentId ? { parentId } : {}) } },
-    { toast: false },
-  );
-  if (id) navigate({ name: 'project', id });
+  openProjectEditor({ parentId });
+}
+
+/** Template / CSV entries shared by every project's menu (Inbox included). */
+function templateItems(p: Project): MenuEntry[] {
+  return [
+    { label: 'Save as template', icon: 'copy', onSelect: () => void saveAsTemplate(p.id) },
+    {
+      label: 'Import from template or CSV…',
+      icon: 'down',
+      onSelect: () => openTemplates({ projectId: p.id }),
+    },
+    { label: 'Export as CSV', icon: 'up', onSelect: () => exportProject(p.id, 'csv') },
+    { label: 'Export as JSON', icon: 'up', onSelect: () => exportProject(p.id, 'json') },
+  ];
 }
 
 export function projectMenuItems(p: Project, opts: { onCurrent: boolean }): MenuEntry[] {
   if (p.isInbox)
     return [
+      { label: 'Edit…', icon: 'edit', onSelect: () => openProjectEditor({ project: p }) },
       {
         label: 'Copy link',
         icon: 'link',
         onSelect: () => void copyText(absoluteUrl({ name: 'inbox' }), 'Link copied'),
       },
+      'separator',
+      ...templateItems(p),
     ];
   const items: MenuEntry[] = [
-    {
-      label: 'Rename',
-      icon: 'edit',
-      onSelect: async () => {
-        const name = await promptDialog({ title: 'Rename project', label: 'Name', initial: p.name });
-        if (name && name !== p.name) run({ type: 'project_update', args: { id: p.id, name } });
-      },
-    },
+    { label: 'Edit…', icon: 'edit', onSelect: () => openProjectEditor({ project: p }) },
     {
       label: p.isFavorite ? 'Remove from favorites' : 'Add to favorites',
       icon: 'star',
@@ -54,6 +56,8 @@ export function projectMenuItems(p: Project, opts: { onCurrent: boolean }): Menu
       icon: 'link',
       onSelect: () => void copyText(absoluteUrl({ name: 'project', id: p.id }), 'Link copied'),
     },
+    'separator',
+    ...templateItems(p),
     'separator',
   ];
   if (p.isArchived) {

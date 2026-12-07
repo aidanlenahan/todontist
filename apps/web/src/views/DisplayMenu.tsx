@@ -23,7 +23,18 @@ const LAYOUT_ICON: Record<Layout, IconName> = {
   table: 'table',
 };
 
-export function DisplayMenu({ viewKey, kind, opts }: { viewKey: string; kind: ViewKind; opts: ViewOpts }) {
+export function DisplayMenu({
+  viewKey,
+  kind,
+  opts,
+  onLayout,
+}: {
+  viewKey: string;
+  kind: ViewKind;
+  opts: ViewOpts;
+  /** Projects keep their layout on the project itself (viewStyle). */
+  onLayout?: (l: Layout) => void;
+}) {
   const m = useAnchor();
   const set = (p: Partial<ViewOpts>) => setViewOptions(viewKey, p);
   const c = CHOICES[kind];
@@ -61,7 +72,7 @@ export function DisplayMenu({ viewKey, kind, opts }: { viewKey: string; kind: Vi
                   role="radio"
                   aria-checked={opts.layout === l}
                   className={opts.layout === l ? 'on' : ''}
-                  onClick={() => set({ layout: l })}
+                  onClick={() => (onLayout ? onLayout(l) : set({ layout: l }))}
                 >
                   <Icon name={LAYOUT_ICON[l]} size={18} />
                   <span>{LAYOUT_LABEL[l]}</span>
@@ -151,7 +162,10 @@ export function DisplayMenu({ viewKey, kind, opts }: { viewKey: string; kind: Vi
               type="button"
               className="link small"
               disabled={!custom}
-              onClick={() => resetViewOptions(viewKey)}
+              onClick={() => {
+                resetViewOptions(viewKey);
+                onLayout?.('list');
+              }}
             >
               Reset all
             </button>

@@ -232,12 +232,14 @@ Notes: calendar drag is pointer-only (touch taps open the task; reschedule from 
 
 ## Phase 8 — Projects, sections, labels, filters management
 
-- [ ] Project CRUD: name, color palette (20 named colors), icon/emoji, description, favorite, parent (3 levels), layout; archive/unarchive/delete with confirms; duplicate; copy link
-- [ ] Pasting multiple lines into new-project name ⇒ multiple projects
-- [ ] Section CRUD incl. move to another project, duplicate, archive (shows tasks as completed), 20-section limit
-- [ ] Filters & Labels page: lists with drag reorder, favorites, colors, counts; label rename propagates; delete label (keep on completed tasks); filter editor with live syntax validation, preview results, help cheat-sheet
-- [ ] Templates: save project as template (JSON + CSV), apply template to new/existing project, template gallery (yours + a few built-ins you write)
-- [ ] CSV import/export per project (original's column format so exports from the old app can be imported)
+Done 2026-12-07. Code: `apps/web/src/shell/ProjectEditor.tsx`, `views/FiltersLabels.tsx`, `templates/` (`csv.ts`, `apply.ts`, `builtins.ts`, `TemplatesDialog.tsx`).
+
+- [x] Project editor (add/edit): name, 20 named colors, emoji icon, description, favorite, parent (only parents within the 3-level limit), layout (also what the Display menu's layout changes); archive/unarchive/delete with confirms; duplicate; copy link
+- [x] Pasting multiple lines into a new project's name ⇒ one project per line (after a confirm)
+- [x] Sections: add (hover line, header menu, board), rename, description, move to project, duplicate, copy link, archive (completes its tasks; "Show archived sections" to unarchive/delete), 20-section limit checked before sending
+- [x] Filters & Labels page: drag to reorder, favorite stars, colors, counts, edit/duplicate/delete; label editor (rename updates every task); delete label keeps it on completed tasks; labels used on tasks but not set up are listed with "Set up"; filter editor with live syntax check (error marked in the query), match count + preview, clickable cheat sheet; edit buttons in label and filter views
+- [x] Templates: save a project as a template (synced, stored in `view_options` as `template:<id>`), export JSON and CSV, apply to a new or the current project, gallery (yours + 4 built-ins: weekly review, trip planning, project launch, moving home)
+- [x] CSV import/export in the original's column format (TYPE, CONTENT, DESCRIPTION, PRIORITY, INDENT, AUTHOR, RESPONSIBLE, DATE, DATE_LANG, TIMEZONE, DURATION, DURATION_UNIT, DEADLINE, DEADLINE_LANG; any column order; older files with fewer columns; @labels in CONTENT; notes become comments; meta view_style). One-off dates export as absolute dates; unreadable dates on import are reported and left off.
 
 ## Phase 9 — Reminders & notifications
 

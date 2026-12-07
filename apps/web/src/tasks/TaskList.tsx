@@ -57,6 +57,7 @@ import { showToast } from '../ui/toast.js';
 import type { QuickAddDefaults } from '../ui-state.js';
 import type { DropTarget } from '../views/arrange.js';
 import { dropCommands, sameTarget } from '../views/drop.js';
+import { sectionLimitReached } from '../shell/ProjectEditor.js';
 import { addCommands } from './add.js';
 import { taskCounts } from './counts.js';
 import { addFileTasks, addLines } from './QuickAddModal.js';
@@ -583,7 +584,7 @@ function AddSectionLine({
             label: 'Section name',
             confirmLabel: 'Add',
           });
-          if (!name) return;
+          if (!name || sectionLimitReached(projectId)) return;
           const orderKey = keyBetween(before?.orderKey ?? null, after?.orderKey ?? null);
           run({ type: 'section_add', args: { projectId, name, orderKey } }, { toast: false });
         }}

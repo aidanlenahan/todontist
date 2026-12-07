@@ -13,6 +13,7 @@ import { TaskPopoverHost } from './tasks/TaskMenu.js';
 import { TaskModal } from './tasks/TaskModal.js';
 import { useThemeSetting } from './theme.js';
 import { DialogHost } from './ui/dialog.js';
+import { SheetHost } from './ui/sheet.js';
 import { Icon } from './ui/icons.js';
 import { Toaster } from './ui/toast.js';
 import { closeDrawerOnMobile, openQuickAdd, toggleSidebar, useUi } from './ui-state.js';
@@ -79,6 +80,7 @@ export function App() {
         <TaskPopoverHost />
         <QuickAddModal />
         <Toaster />
+        <SheetHost />
         <DialogHost />
       </div>
     </DndRoot>

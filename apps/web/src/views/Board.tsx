@@ -25,6 +25,7 @@ import { colorHex } from '../format.js';
 import { plainText } from '../markdown.js';
 import { openTask } from '../router.js';
 import { focusTask, getSelection, rangeSelect, targetIds, toggleSelect, useSelection } from '../selection.js';
+import { sectionLimitReached } from '../shell/ProjectEditor.js';
 import { promptDialog } from '../ui/dialog.js';
 import { Icon } from '../ui/icons.js';
 import { Menu, useAnchor } from '../ui/popover.js';
@@ -156,7 +157,7 @@ export function Board({
                 label: 'Section name',
                 confirmLabel: 'Add',
               });
-              if (!name) return;
+              if (!name || sectionLimitReached(project.id)) return;
               const last = sections.at(-1);
               run(
                 {

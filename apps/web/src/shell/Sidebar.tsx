@@ -31,7 +31,9 @@ import { backgroundRoute, Link, useRoute, type Route } from '../router.js';
 import { Icon, type IconName } from '../ui/icons.js';
 import { Menu, useAnchor } from '../ui/popover.js';
 import { closeDrawerOnMobile, setSidebar, useUi } from '../ui-state.js';
+import { openTemplates } from '../templates/TemplatesDialog.js';
 import { addProject, projectMenuItems } from './project-menu.js';
+import { ProjectMark } from './ProjectEditor.js';
 
 const LIST_ID = 'sidebar-projects';
 
@@ -105,7 +107,8 @@ export function Sidebar() {
                   <NavItem
                     key={p.id}
                     to={{ name: 'project', id: p.id }}
-                    dot={colorHex(p.color)}
+                    dot={p.icon ? undefined : colorHex(p.color)}
+                    emoji={p.icon ?? undefined}
                     label={p.name}
                     count={showCounts ? counts.projects[p.id] : undefined}
                     active={isActive(current, { name: 'project', id: p.id }, home)}
@@ -141,6 +144,15 @@ export function Sidebar() {
             title="Projects"
             actions={
               <>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Templates"
+                  title="Templates and import"
+                  onClick={() => openTemplates()}
+                >
+                  <Icon name="board" size={16} />
+                </button>
                 <button
                   type="button"
                   className="icon-btn"
@@ -212,6 +224,7 @@ function NavItem({
   icon,
   iconColor,
   dot,
+  emoji,
   label,
   count,
   active,
@@ -221,6 +234,7 @@ function NavItem({
   icon?: IconName;
   iconColor?: string;
   dot?: string;
+  emoji?: string;
   label: string;
   count?: number;
   active: boolean;
@@ -241,6 +255,7 @@ function NavItem({
       >
         {icon && <Icon name={icon} style={iconColor ? { color: iconColor } : undefined} />}
         {dot && <span className="dot" style={{ background: dot }} />}
+        {emoji && <span className="project-icon">{emoji}</span>}
         <span className="nav-label">{label}</span>
         {!!count && <span className="nav-count">{count}</span>}
       </Link>
@@ -392,7 +407,7 @@ function ProjectRow({
           aria-current={active ? 'page' : undefined}
           onClick={closeDrawerOnMobile}
         >
-          <span className="dot" style={{ background: colorHex(p.color) }} />
+          <ProjectMark project={p} />
           <span className="nav-label">{p.name}</span>
         </Link>
         {!!count && <span className="nav-count">{count}</span>}
