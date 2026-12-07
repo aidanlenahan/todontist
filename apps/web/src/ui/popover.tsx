@@ -36,15 +36,27 @@ export function Popover({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const r = anchorRect(anchor);
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    let left = placement === 'bottom-end' ? r.right - w : placement === 'right-start' ? r.right + 4 : r.left;
-    let top = placement === 'right-start' ? r.top : r.bottom + 4;
-    if (left + w > innerWidth - 8) left = Math.max(8, innerWidth - w - 8);
-    if (left < 8) left = 8;
-    if (top + h > innerHeight - 8) top = Math.max(8, (anchor instanceof HTMLElement ? r.top : top) - h - 4);
-    setPos({ top, left });
+    const place = () => {
+      const r = anchorRect(anchor);
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      let left =
+        placement === 'bottom-end' ? r.right - w : placement === 'right-start' ? r.right + 4 : r.left;
+      let top = placement === 'right-start' ? r.top : r.bottom + 4;
+      if (left + w > innerWidth - 8) left = Math.max(8, innerWidth - w - 8);
+      if (left < 8) left = 8;
+      if (top + h > innerHeight - 8) {
+        const above = (anchor instanceof HTMLElement ? r.top : top) - h - 4;
+        // Neither below nor above fits: pin to the bottom edge (content scrolls).
+        top = above >= 8 ? above : Math.max(8, innerHeight - h - 8);
+      }
+      setPos((p) => (p && p.top === top && p.left === left ? p : { top, left }));
+    };
+    place();
+    // Panels inside (scheduler time/repeat views) change the size: keep it on screen.
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [anchor, placement]);
 
   useEffect(() => {

@@ -52,7 +52,7 @@ export function TodayView() {
   const todayGroups: TaskGroup[] = [
     {
       key: 'today',
-      title: v.overdue.length ? dayHeading(today, today) : undefined,
+      title: v.overdue.length ? dayHeading(today, today, state.settings.dateFormat) : undefined,
       tasks: flatNodes(v.today),
       addDefaults: { dueDate: key },
     },
@@ -132,7 +132,7 @@ export function UpcomingView({ date }: { date: string | null }) {
     const cd = parseDueDate(d.date)!.local.date;
     groups.push({
       key: d.date,
-      title: dayHeading(cd, today),
+      title: dayHeading(cd, today, state.settings.dateFormat),
       // Future occurrences of recurring tasks show as their own rows (same task, another day).
       tasks: d.items.map((i) => ({
         task: i.task,
@@ -553,7 +553,7 @@ export function CompletedView() {
       {byDay(rows, (r) => r.completedAt).map(([day, list]) => (
         <section key={day} className="task-group">
           <header className="group-head">
-            <h2>{dayHeading(parseDueDate(day)!.local.date, today)}</h2>
+            <h2>{dayHeading(parseDueDate(day)!.local.date, today, state.settings.dateFormat)}</h2>
           </header>
           <ul className="history">
             {list.map((r) => {
@@ -674,7 +674,7 @@ export function ActivityView() {
       {byDay(rows, (r) => r.eventDate).map(([day, list]) => (
         <section key={day} className="task-group">
           <header className="group-head">
-            <h2>{dayHeading(parseDueDate(day)!.local.date, today)}</h2>
+            <h2>{dayHeading(parseDueDate(day)!.local.date, today, state.settings.dateFormat)}</h2>
           </header>
           <ul className="history">
             {list.map((r) => {

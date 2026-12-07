@@ -48,6 +48,10 @@ export function installKeyboard(): void {
     // Keys inside an open dialog belong to it (except the task modal, which opts in).
     const dlg = document.querySelector('dialog[open]:not([data-keys])');
     if (dlg) return;
+    // Popovers (scheduler, menus) handle their own keys; Enter/Space on a button or link activates it.
+    const t = e.target instanceof Element ? e.target : null;
+    if (t?.closest('.popover')) return;
+    if ((e.key === 'Enter' || e.key === ' ') && t?.closest('button, a[href], [role="button"]')) return;
     for (const h of [...handlers]) {
       if (h(e)) {
         e.preventDefault();

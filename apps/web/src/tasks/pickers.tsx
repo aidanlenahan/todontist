@@ -1,125 +1,15 @@
 /**
  * Small pickers shared by task rows, the detail view, the context menu and the selection toolbar:
- * schedule (quick picks + typed date), move to project/section, priority, labels.
- * The full scheduler with calendar and repeat builder is Phase 6.
+ * move to project/section, priority, labels. The scheduler lives in Scheduler.tsx.
  */
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { byOrder, dueLocal } from '@todontist/client';
-import type { Due, Id, Priority } from '@todontist/core';
-import {
-  dueFromText,
-  moveTasks,
-  quickDate,
-  scheduleTasks,
-  setPriority,
-  toggleLabel,
-  type QuickDate,
-} from '../actions.js';
-import type { Settings } from '@todontist/sync';
-import { useData, useNow } from '../data.js';
-import { colorHex, dueChip, formatTimeOfDay, monthShort, weekdayName } from '../format.js';
-import { Icon, type IconName } from '../ui/icons.js';
+import { byOrder } from '@todontist/client';
+import type { Id, Priority } from '@todontist/core';
+import { moveTasks, setPriority, toggleLabel } from '../actions.js';
+import { useData } from '../data.js';
+import { colorHex } from '../format.js';
+import { Icon } from '../ui/icons.js';
 import { Popover, type Anchor } from '../ui/popover.js';
-
-// ── Schedule ─────────────────────────────────────────────────────────────
-
-const PICKS: { pick: QuickDate; label: string; icon: IconName }[] = [
-  { pick: 'today', label: 'Today', icon: 'today' },
-  { pick: 'tomorrow', label: 'Tomorrow', icon: 'sun' },
-  { pick: 'weekend', label: 'This weekend', icon: 'calendar' },
-  { pick: 'next-week', label: 'Next week', icon: 'upcoming' },
-  { pick: 'postpone', label: 'Postpone', icon: 'chevronRight' },
-  { pick: 'none', label: 'No date', icon: 'close' },
-];
-
-export function SchedulePopover({
-  anchor,
-  ids,
-  onClose,
-  onPick,
-}: {
-  anchor: Anchor;
-  ids: Id[];
-  onClose: () => void;
-  /** Override what happens with the chosen due (default: reschedule `ids`). */
-  onPick?: (due: Due | null) => void;
-}) {
-  const { state: s } = useData();
-  const now = useNow();
-  const [text, setText] = useState('');
-  const first = s.tasks[ids[0] ?? ''] ?? null;
-  const typed = text.trim() ? dueFromText(text) : null;
-  const preview =
-    typed === 'clear'
-      ? 'No date'
-      : typed
-        ? describeDue(typed, s.settings, now)
-        : text.trim()
-          ? 'Not a date I understand'
-          : null;
-  const apply = (due: Due | null) => {
-    if (onPick) onPick(due);
-    else scheduleTasks(ids, due);
-    onClose();
-  };
-  const pickLabel = (p: QuickDate) => {
-    const d = quickDate(p, first, now);
-    const l = d ? dueLocal(d, s.settings.timezone) : null;
-    return l ? weekdayName(l.date).slice(0, 3) : '';
-  };
-  const choosePick = (p: QuickDate) => {
-    // Per task, so each keeps its own time of day (and recurring rule).
-    if (onPick) onPick(quickDate(p, first, now));
-    else scheduleTasks(ids, p);
-    onClose();
-  };
-  return (
-    <Popover anchor={anchor} onClose={onClose} label="Schedule" className="schedule-pop">
-      <input
-        autoFocus
-        className="schedule-input"
-        placeholder="Type a date: fri 5pm, every mon…"
-        aria-label="Date"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && typed) {
-            e.preventDefault();
-            apply(typed === 'clear' ? null : typed);
-          }
-        }}
-      />
-      {preview && <p className={`schedule-preview ${typed ? '' : 'muted'}`}>{preview}</p>}
-      {first?.due && !text && (
-        <p className="schedule-preview muted">Now: {describeDue(first.due, s.settings, now)}</p>
-      )}
-      <div className="menu" role="menu">
-        {PICKS.map((p) => (
-          <button
-            key={p.pick}
-            type="button"
-            role="menuitem"
-            className="menu-item"
-            onClick={() => choosePick(p.pick)}
-          >
-            <Icon name={p.icon} size={16} />
-            <span className="menu-label">{p.label}</span>
-            <span className="menu-hint">{pickLabel(p.pick)}</span>
-          </button>
-        ))}
-      </div>
-    </Popover>
-  );
-}
-
-export function describeDue(due: Due, settings: Settings, now: Date): string {
-  const chip = dueChip(due, settings, now);
-  const l = dueLocal(due, settings.timezone);
-  if (!chip || !l) return due.string;
-  const time = l.time ? ` ${formatTimeOfDay(l.time, settings.timeFormat)}` : '';
-  const base = `${weekdayName(l.date).slice(0, 3)} ${monthShort(l.date.m)} ${l.date.d}${time}`;
-  return due.isRecurring ? `${base} · ${due.string}` : base;
-}
 
 // ── Move ─────────────────────────────────────────────────────────────────
 

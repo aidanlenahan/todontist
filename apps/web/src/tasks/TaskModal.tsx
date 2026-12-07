@@ -5,19 +5,11 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { byOrder, dueLocal, taskTree } from '@todontist/client';
-import { isUncompletable, type Comment, type Id, type Reminder, type Task } from '@todontist/core';
+import { isUncompletable, type Comment, type Id, type Task } from '@todontist/core';
 import { completeTasks, moveTasks, run, setLabels, setPriority, uncompleteTasks } from '../actions.js';
 import { apiFetch, uploadFile } from '../api.js';
 import { useData, useNow } from '../data.js';
-import {
-  colorHex,
-  deadlineChip,
-  dueChip,
-  durationLabel,
-  formatTimeOfDay,
-  monthShort,
-  plural,
-} from '../format.js';
+import { colorHex, deadlineChip, dueChip, durationLabel } from '../format.js';
 import { plainText, renderBlock } from '../markdown.js';
 import { closeTask, navigate, openTask } from '../router.js';
 import { confirmDialog, Modal } from '../ui/dialog.js';
@@ -25,9 +17,10 @@ import { EmptyState } from '../ui/empty.js';
 import { Icon, type IconName } from '../ui/icons.js';
 import { useAnchor } from '../ui/popover.js';
 import { showToast } from '../ui/toast.js';
-import { parseInput } from './add.js';
 import { adjacentTask } from './keys.js';
-import { LabelPopover, MovePopover, PriorityPopover, SchedulePopover } from './pickers.js';
+import { LabelPopover, MovePopover, PriorityPopover } from './pickers.js';
+import { DURATIONS, SchedulePopover } from './Scheduler.js';
+import { Reminders } from './Reminders.js';
 import { TaskEditor } from './TaskEditor.js';
 import { saveEdit, TaskList } from './TaskList.js';
 import { openTaskPopover } from './TaskMenu.js';
@@ -582,13 +575,12 @@ function FieldButton({
   );
 }
 
-const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240];
-
 function Fields({ task }: { task: Task }) {
   const { state } = useData();
   const now = useNow();
   const project = useAnchor();
   const date = useAnchor();
+  const deadlineAnchor = useAnchor();
   const prio = useAnchor();
   const labels = useAnchor();
   const p = state.projects[task.projectId];
@@ -628,7 +620,9 @@ function Fields({ task }: { task: Task }) {
             onClick={date.toggle}
             empty={!due}
           >
-            <span className={due ? `tone-${due.tone}` : ''}>{due ? due.label : 'No date'}</span>
+            <span className={due ? `tone-${due.tone}` : ''} title={due?.title}>
+              {due ? due.label : 'No date'}
+            </span>
           </FieldButton>
           {task.due && (
             <button
@@ -647,27 +641,11 @@ function Fields({ task }: { task: Task }) {
 
       <Field label="Deadline">
         <div className="field-inline">
-          <label className={`field-btn ${deadline ? '' : 'empty'}`}>
-            <Icon name="deadline" size={16} />
-            <span className={deadline ? `tone-${deadline.tone}` : ''}>
+          <FieldButton icon="deadline" onClick={deadlineAnchor.toggle} empty={!deadline}>
+            <span className={deadline ? `tone-${deadline.tone}` : ''} title={deadline?.title}>
               {deadline ? deadline.label : 'No deadline'}
             </span>
-            <input
-              type="date"
-              className="date-overlay"
-              aria-label="Deadline"
-              value={task.deadline?.date ?? ''}
-              onChange={(e) =>
-                run(
-                  {
-                    type: 'task_update',
-                    args: { id: task.id, deadline: e.target.value ? { date: e.target.value } : null },
-                  },
-                  { toast: false },
-                )
-              }
-            />
-          </label>
+          </FieldButton>
           {task.deadline && (
             <button
               type="button"
@@ -679,6 +657,14 @@ function Fields({ task }: { task: Task }) {
             </button>
           )}
         </div>
+        {deadlineAnchor.anchor && (
+          <SchedulePopover
+            anchor={deadlineAnchor.anchor}
+            ids={[task.id]}
+            onClose={deadlineAnchor.close}
+            mode="deadline"
+          />
+        )}
       </Field>
 
       <Field label="Duration">
@@ -785,85 +771,4 @@ function Fields({ task }: { task: Task }) {
       </p>
     </>
   );
-}
-
-function Reminders({ task }: { task: Task }) {
-  const { state } = useData();
-  const [text, setText] = useState('');
-  const reminders = Object.values(state.reminders).filter((r) => r.taskId === task.id);
-  const add = () => {
-    const raw = text.trim().replace(/^!/, '');
-    if (!raw) return;
-    const parsed = parseInput(`x !${raw.replace(/\s+/g, ' ')}`, state);
-    if (!parsed.reminders.length) {
-      showToast({ message: 'Try “30m before”, “1h before”, “tomorrow 9am” or “fri 5pm”', tone: 'error' });
-      return;
-    }
-    for (const r of parsed.reminders) {
-      if (r.type === 'relative' && !task.due) {
-        showToast({ message: 'Give the task a time first for a “before” reminder', tone: 'error' });
-        return;
-      }
-    }
-    run(
-      parsed.reminders.map((r) => ({
-        type: 'reminder_add' as const,
-        args:
-          r.type === 'relative'
-            ? { taskId: task.id, type: 'relative' as const, minuteOffset: r.minuteOffset }
-            : { taskId: task.id, type: 'absolute' as const, due: r.due },
-      })),
-      { toast: false },
-    );
-    setText('');
-  };
-  return (
-    <div className="reminders">
-      {reminders.length === 0 && <span className="muted small">None</span>}
-      <ul>
-        {reminders.map((r) => (
-          <li key={r.id}>
-            <Icon name="alarm" size={15} />
-            <span>{describeReminder(r, state.settings)}</span>
-            <button
-              type="button"
-              className="chip-x"
-              aria-label="Remove reminder"
-              onClick={() => run({ type: 'reminder_delete', args: { id: r.id } })}
-            >
-              ×
-            </button>
-          </li>
-        ))}
-      </ul>
-      <input
-        className="schedule-input"
-        placeholder="Add: 30m before, fri 9am…"
-        aria-label="Add a reminder"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            add();
-          }
-        }}
-      />
-    </div>
-  );
-}
-
-function describeReminder(r: Reminder, settings: ReturnType<typeof useData>['state']['settings']): string {
-  if (r.type === 'relative') {
-    const m = r.minuteOffset ?? 0;
-    if (m === 0) return 'At the time of the task';
-    if (m % 1440 === 0) return `${plural(m / 1440, 'day')} before`;
-    if (m % 60 === 0) return `${plural(m / 60, 'hour')} before`;
-    return `${m} min before`;
-  }
-  const l = dueLocal(r.due, settings.timezone);
-  if (!l) return r.due?.string ?? 'At a set time';
-  const t = l.time ? ` ${formatTimeOfDay(l.time, settings.timeFormat)}` : '';
-  const base = `${monthShort(l.date.m)} ${l.date.d}${t}`;
-  return r.due?.isRecurring ? `${r.due.string} (next ${base})` : base;
 }

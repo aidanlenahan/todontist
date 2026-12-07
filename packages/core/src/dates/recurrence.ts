@@ -151,6 +151,20 @@ function body(c: Cursor, x: ResolvedContext): RecurrencePattern | null {
   const workdays = ALL_DAYS.filter((d) => !x.daysOff.includes(d));
   return longest<RecurrencePattern>(
     c,
+    // every week on mon / every other week on mon, fri / every 3 weeks on tue
+    () => {
+      let n: number | null = null;
+      const a = attempt(c, () => {
+        const r = amount(c, false);
+        return r?.unit === 'week' ? r : null;
+      });
+      if (a) n = a.n;
+      else if (c.accept('other')) n = c.accept('week', 'weeks') ? 2 : null;
+      else if (c.accept('week')) n = 1;
+      if (n === null || n < 1 || !c.accept('on')) return null;
+      const days = weekdayList(c);
+      return days ? { type: 'weekdays', days, n } : null;
+    },
     // every other week / every other fri
     () => {
       if (!c.accept('other')) return null;

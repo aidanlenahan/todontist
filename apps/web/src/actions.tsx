@@ -12,8 +12,12 @@ import {
   makeDue,
   nextDue,
   parseDue,
+  formatDate,
+  parseRecurrence,
   type CivilDate,
+  type CivilTime,
   type Due,
+  type Duration,
   type Id,
   type LocalDateTime,
   type Priority,
@@ -23,6 +27,7 @@ import { byOrder, dateContext, dueLocal, type DataState, type NewCommand } from 
 import { client } from './data.js';
 import { monthShort, todayDate } from './format.js';
 import { plainText } from './markdown.js';
+import { withRepeatTime } from './repeat.js';
 import { absoluteUrl } from './router.js';
 import { confirmDialog } from './ui/dialog.js';
 import { showToast } from './ui/toast.js';
@@ -101,7 +106,8 @@ export function uncompleteTasks(ids: Id[]): void {
 
 export type QuickDate = 'today' | 'tomorrow' | 'weekend' | 'next-week' | 'postpone' | 'none';
 
-function dueString(at: LocalDateTime): string {
+/** Due text for a one-off date: "Dec 20 2026 09:30" (always parseable, whatever the display format). */
+export function dueString(at: LocalDateTime): string {
   const base = `${monthShort(at.date.m)} ${at.date.d} ${at.date.y}`;
   if (!at.time) return base;
   return `${base} ${String(at.time.h).padStart(2, '0')}:${String(at.time.mi).padStart(2, '0')}`;
@@ -168,6 +174,71 @@ export function dueFromText(text: string): Due | null | 'clear' {
   const r = parseDue(text, dateContext(state().settings, new Date()));
   if (!r) return null;
   return 'clear' in r ? 'clear' : r.due;
+}
+
+/**
+ * Sets the time of day (null = all day), keeping each task's date (today when it has none) and,
+ * for recurring tasks, the rule. `duration` undefined leaves it alone.
+ */
+export function setTaskTime(ids: Id[], time: CivilTime | null, duration?: Duration | null): void {
+  const s = state().settings;
+  const now = new Date();
+  const ctx = dateContext(s, now);
+  const today = todayDate(s, now);
+  const cmds: NewCommand[] = tasksOf(ids).map((t) => {
+    const cur = dueLocal(t.due, s.timezone);
+    const at: LocalDateTime = { date: cur?.date ?? today, time };
+    let due: Due;
+    if (t.due?.isRecurring) {
+      const text = withRepeatTime(t.due.string, time);
+      due = parseRecurrence(text, ctx) ? makeDue(at, text, true) : makeDue(at, t.due.string, true);
+    } else due = makeDue(at, dueString(at), false);
+    return {
+      type: 'task_update',
+      args: { id: t.id, due, ...(duration !== undefined ? { duration } : {}) },
+    } as NewCommand;
+  });
+  run(cmds, { toast: time ? 'Time set' : 'Time removed' });
+}
+
+/**
+ * Makes tasks repeat with the text `repeatFor(task)` returns (from its first occurrence), or
+ * stops them repeating (null) while keeping their current date.
+ */
+export function setTaskRepeat(ids: Id[], repeatFor: ((t: Task) => string) | null): boolean {
+  const s = state().settings;
+  const ctx = dateContext(s, new Date());
+  const cmds: NewCommand[] = [];
+  for (const t of tasksOf(ids)) {
+    let due: Due | null;
+    if (!repeatFor) {
+      const cur = dueLocal(t.due, s.timezone);
+      due = cur ? makeDue(cur, dueString(cur), false) : null;
+    } else {
+      const r = parseDue(repeatFor(t), ctx);
+      if (!r || !('due' in r) || !r.due.isRecurring) {
+        showToast({ message: 'That repeat has no upcoming dates', tone: 'error' });
+        return false;
+      }
+      due = r.due;
+    }
+    cmds.push({ type: 'task_update', args: { id: t.id, due } });
+  }
+  run(cmds, { toast: repeatFor ? 'Repeat set' : 'Repeat removed' });
+  return true;
+}
+
+export function setDeadline(ids: Id[], date: CivilDate | null): void {
+  run(
+    tasksOf(ids).map(
+      (t) =>
+        ({
+          type: 'task_update',
+          args: { id: t.id, deadline: date ? { date: formatDate(date) } : null },
+        }) as NewCommand,
+    ),
+    { toast: date ? 'Deadline set' : 'Deadline removed' },
+  );
 }
 
 // ── Fields ──────────────────────────────────────────────────────────────────

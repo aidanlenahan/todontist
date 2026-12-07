@@ -203,11 +203,14 @@ sortable list covers sub-tasks and sections.
 
 ## Phase 6 — Scheduler & date UI
 
-- [ ] Scheduler popover: NL input field with live preview ("Fri Dec 11 · every week"), quick picks (Today, Tomorrow, This weekend, Next week, Postpone, No date), mini month calendar with per-day load bars colored by project, time picker, duration, repeat menu (presets + Custom builder: based on scheduled/completed, every N unit, on days, ends)
-- [ ] Deadline picker (same component, date only)
-- [ ] Reminders panel: "Date & time" vs "Before task" tabs, recurring reminders, list/remove
-- [ ] Date chip color rules + relative labels ("Tomorrow 9:00", "Fri", "Dec 20", "Overdue: 3 days")
-- [ ] Respect settings: time format 12/24h, date format, start of week, next-week & weekend days
+Done 2026-12-07. Code: `apps/web/src/tasks/Scheduler.tsx`, `tasks/Reminders.tsx`, `ui/calendar.tsx`, `repeat.ts`.
+
+- [x] Scheduler popover (`T`, date chip, menu, toolbar, detail): typed date with live preview, quick picks with weekday hints, month calendar (week starts on the user's start day, per-day load bars in project colors, arrow keys / PageUp/PageDown / Enter), time + duration panel, repeat menu (every day / week on X / workday / month on the Nth / year on D) and a Custom builder (every N days/workdays/weeks/months/years, weekdays, monthly by date / nth weekday / last weekday / last day, start date, time, ends never/on date, next date from scheduled or completion date) with the resulting text and next dates
+- [x] Recurrence grammar: `every [N|other] week(s) on mon, fri` (core)
+- [x] Deadline picker: same popover, date only (detail + "Deadline…" in the task menu)
+- [x] Reminders: "Date & time" tab (typed, including repeating like `every day 8am`, or calendar + time) and "Before task" tab (preset and custom offsets; disabled while the task has no time); list + remove
+- [x] Date chips: relative labels (Yesterday / Today / Tomorrow / weekday / date), time in 12h/24h, tooltips with full date, recurrence and "overdue by N days"
+- [x] Settings respected and editable in the settings popover: date format (Dec 20 / 20 Dec), start of week, "next week" day, "weekend" day, time format
 
 ## Phase 7 — Views
 

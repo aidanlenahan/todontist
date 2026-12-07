@@ -2174,3 +2174,274 @@ mark.hl-deadline {
     display: none;
   }
 }
+
+/* ── Phase 6: scheduler, calendar, repeat builder, reminders ─────────── */
+
+.schedule-pop {
+  width: 320px;
+}
+.sched-picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 4px;
+  margin: 6px 0 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.sched-picks .menu-item {
+  padding: 5px 6px;
+  font-size: 0.86rem;
+}
+.sched-picks .menu-hint {
+  font-size: 0.75rem;
+}
+.sched-foot {
+  display: flex;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  margin-top: 4px;
+}
+.sched-foot .btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.btn.on {
+  border-color: var(--accent);
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.sched-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sched-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  margin: -2px 0 2px -4px;
+}
+.sched-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+.sched-row > span:first-child {
+  color: var(--fg-2);
+  flex: none;
+}
+.sched-row > .schedule-input,
+.sched-row > select {
+  width: auto;
+  min-width: 0;
+  flex: 0 1 180px;
+}
+.sched-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sched-inline .schedule-input {
+  width: auto;
+  min-width: 0;
+}
+.schedule-input.every-n {
+  width: 64px;
+}
+.sched-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.spacer {
+  flex: 1;
+}
+.weekday-toggles {
+  display: flex;
+  gap: 3px;
+}
+.wd-toggle {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 0.78rem;
+  color: var(--fg-2);
+  padding: 0;
+}
+.wd-toggle.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.repeat-preview {
+  display: grid;
+  gap: 3px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.repeat-preview code {
+  font-size: 0.8rem;
+  color: var(--accent-text);
+  word-break: break-word;
+}
+
+/* Mini calendar */
+.mini-cal {
+  margin-top: 6px;
+}
+.mini-cal-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px 4px;
+}
+.mini-cal-title {
+  flex: 1;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.mini-cal-head .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+.mini-cal-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+.mini-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+}
+.mini-cal-wd {
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--fg-3);
+  padding: 2px 0 4px;
+}
+.mini-cal-day {
+  position: relative;
+  height: 36px;
+  border: none;
+  background: none;
+  border-radius: 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.84rem;
+  color: var(--fg);
+  cursor: pointer;
+}
+.mini-cal-day:hover {
+  background: var(--hover);
+}
+.mini-cal-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.mini-cal-day.weekend {
+  color: var(--fg-2);
+}
+.mini-cal-day.out,
+.mini-cal-day.past {
+  color: var(--fg-3);
+}
+.mini-cal-day.today .mini-cal-num {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.mini-cal-day.selected {
+  background: var(--accent);
+  color: #fff;
+}
+.mini-cal-day.selected .mini-cal-num {
+  color: #fff;
+}
+.mini-cal-num {
+  line-height: 1;
+}
+.mini-cal-load {
+  display: flex;
+  gap: 1px;
+  height: 3px;
+  width: 18px;
+}
+.mini-cal-load span {
+  flex: 1;
+  border-radius: 2px;
+}
+.mini-cal-day.selected .mini-cal-load span {
+  background: rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Reminders popover */
+.tabs {
+  display: flex;
+  gap: 2px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  padding: 3px;
+  margin-bottom: 8px;
+}
+.tab {
+  flex: 1;
+  border: none;
+  background: none;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 0.86rem;
+  color: var(--fg-2);
+}
+.tab[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.reminder-pop .menu {
+  max-height: 220px;
+  overflow-y: auto;
+}
+.reminder-pop .menu-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.schedule-input.reminder-time {
+  width: 120px;
+  flex: none;
+}
+.reminders .field-btn {
+  font-size: 0.86rem;
+}
+.reminders li.muted span {
+  color: var(--fg-3);
+}
+
+@media (max-width: 767px) {
+  .schedule-pop {
+    width: calc(100vw - 16px);
+  }
+  .mini-cal-day {
+    height: 40px;
+  }
+}

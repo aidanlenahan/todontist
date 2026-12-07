@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { getProjection, INDENT_PX, type FlatItem } from './dnd.js';
 import { parseRoute, routePath, type Route } from './router.js';
 import { formatTheme, parseTheme } from './theme.js';
+import { dueChip, longDate, relativeDay, shortDate } from './format.js';
+import { DEFAULT_SETTINGS } from '@todontist/sync';
 
 describe('routes', () => {
   const cases: [string, string, Route][] = [
@@ -98,5 +100,32 @@ describe('tree drag projection', () => {
   it('ignores horizontal movement in flat lists', () => {
     const p = getProjection(items, 'b', 'b', INDENT_PX * 2, { maxDepth: 4, nesting: false })!;
     expect(p.depth).toBe(0);
+  });
+});
+
+describe('date labels', () => {
+  const today = { y: 2026, m: 12, d: 7 };
+  it('follows the date format', () => {
+    expect(shortDate({ y: 2026, m: 12, d: 20 }, 'MDY', 2026)).toBe('Dec 20');
+    expect(shortDate({ y: 2026, m: 12, d: 20 }, 'DMY', 2026)).toBe('20 Dec');
+    expect(shortDate({ y: 2027, m: 1, d: 4 }, 'DMY', 2026)).toBe('4 Jan 2027');
+    expect(shortDate({ y: 2027, m: 1, d: 4 }, 'YMD', 2026)).toBe('2027 Jan 4');
+    expect(longDate({ y: 2026, m: 12, d: 11 }, 'MDY', 2026)).toBe('Fri, Dec 11');
+  });
+  it('uses relative words near today', () => {
+    expect(relativeDay({ y: 2026, m: 12, d: 6 }, today)).toBe('Yesterday');
+    expect(relativeDay({ y: 2026, m: 12, d: 8 }, today)).toBe('Tomorrow');
+    expect(relativeDay({ y: 2026, m: 12, d: 11 }, today)).toBe('Friday');
+    expect(relativeDay({ y: 2026, m: 12, d: 20 }, today, 'DMY')).toBe('20 Dec');
+  });
+  it('says how overdue a task is', () => {
+    const settings = { ...DEFAULT_SETTINGS, timezone: 'America/New_York' };
+    const chip = dueChip(
+      { date: '2026-12-04', timezone: null, string: 'dec 4', lang: 'en', isRecurring: false },
+      settings,
+      new Date('2026-12-07T15:00:00Z'),
+    );
+    expect(chip?.tone).toBe('overdue');
+    expect(chip?.title).toContain('overdue by 3 days');
   });
 });

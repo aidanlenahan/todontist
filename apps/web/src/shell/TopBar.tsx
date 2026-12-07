@@ -1,4 +1,5 @@
 /** Top bar: sidebar toggle, search, quick add, notifications, settings, sync status. */
+import type { SettingsPatch } from '@todontist/sync';
 import { useEffect, useRef, useState } from 'react';
 import { run } from '../actions.js';
 import { client, useData } from '../data.js';
@@ -258,8 +259,61 @@ function SettingsMenu() {
               <option value="24h">13:00</option>
             </select>
           </label>
+          <label className="check-row">
+            <span>Date format</span>
+            <select
+              value={state.settings.dateFormat}
+              onChange={(e) => patch({ dateFormat: e.target.value as 'MDY' | 'DMY' | 'YMD' })}
+            >
+              <option value="MDY">Dec 20 · 12/20</option>
+              <option value="DMY">20 Dec · 20/12</option>
+              <option value="YMD">Dec 20 · 2026-12-20</option>
+            </select>
+          </label>
+          <WeekdaySetting
+            label="Start of week"
+            value={state.settings.startDay}
+            onChange={(v) => patch({ startDay: v })}
+          />
+          <WeekdaySetting
+            label="“Next week” is"
+            value={state.settings.nextWeekDay}
+            onChange={(v) => patch({ nextWeekDay: v })}
+          />
+          <WeekdaySetting
+            label="“Weekend” is"
+            value={state.settings.weekendDay}
+            onChange={(v) => patch({ weekendDay: v })}
+          />
         </Popover>
       )}
     </>
+  );
+}
+
+const patch = (args: SettingsPatch) => run({ type: 'settings_update', args }, { toast: false, undo: false });
+
+const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+function WeekdaySetting({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <label className="check-row">
+      <span>{label}</span>
+      <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
+        {WEEKDAY_NAMES.map((n, i) => (
+          <option key={n} value={i + 1}>
+            {n}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

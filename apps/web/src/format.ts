@@ -33,15 +33,28 @@ export function todayDate(settings: Settings, now: Date): CivilDate {
   return instantToLocal(now, settings.timezone).date;
 }
 
+export type DateFormat = Settings['dateFormat'];
+
+/** "Dec 20" (MDY / YMD) or "20 Dec" (DMY); the year is added when it isn't `thisYear`. */
+export function shortDate(date: CivilDate, fmt: DateFormat = 'MDY', thisYear?: number): string {
+  const base = fmt === 'DMY' ? `${date.d} ${monthShort(date.m)}` : `${monthShort(date.m)} ${date.d}`;
+  if (thisYear === undefined || date.y === thisYear) return base;
+  return fmt === 'YMD' ? `${date.y} ${base}` : `${base} ${date.y}`;
+}
+
+/** "Fri, Dec 20 2026" for tooltips and previews; the year is left out when it is `thisYear`. */
+export function longDate(date: CivilDate, fmt: DateFormat = 'MDY', thisYear = Number.NaN): string {
+  return `${weekdayName(date).slice(0, 3)}, ${shortDate(date, fmt, thisYear)}`;
+}
+
 /** "Today", "Tomorrow", "Yesterday", "Friday" (within a week), "Dec 20", "Dec 20 2027". */
-export function relativeDay(date: CivilDate, today: CivilDate): string {
+export function relativeDay(date: CivilDate, today: CivilDate, fmt: DateFormat = 'MDY'): string {
   const diff = dayNumber(date) - dayNumber(today);
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Tomorrow';
   if (diff === -1) return 'Yesterday';
   if (diff > 1 && diff < 7) return weekdayName(date);
-  const base = `${monthShort(date.m)} ${date.d}`;
-  return date.y === today.y ? base : `${base} ${date.y}`;
+  return shortDate(date, fmt, today.y);
 }
 
 export type ChipTone = 'overdue' | 'today' | 'tomorrow' | 'week' | 'later';
@@ -64,14 +77,11 @@ export function dueChip(due: Due | null, settings: Settings, now: Date): DueChip
     diff < 0 ? 'overdue' : diff === 0 ? 'today' : diff === 1 ? 'tomorrow' : diff < 7 ? 'week' : 'later';
   if (diff === 0 && l.time && nowLocal.time && minutesOf(l.time) < minutesOf(nowLocal.time)) tone = 'overdue';
   const time = l.time ? ` ${formatTimeOfDay(l.time, settings.timeFormat)}` : '';
-  const label = relativeDay(l.date, today) + time;
-  const full = `${weekdayName(l.date)}, ${monthShort(l.date.m)} ${l.date.d} ${l.date.y}${time}`;
-  return {
-    label,
-    tone,
-    recurring: due.isRecurring,
-    title: due.isRecurring ? `${full} · ${due.string}` : full,
-  };
+  const label = relativeDay(l.date, today, settings.dateFormat) + time;
+  let title = longDate(l.date, settings.dateFormat) + time;
+  if (due.isRecurring) title += ` · ${due.string}`;
+  if (diff < 0) title += ` · overdue by ${plural(-diff, 'day')}`;
+  return { label, tone, recurring: due.isRecurring, title };
 }
 
 export function deadlineChip(deadline: Deadline | null, settings: Settings, now: Date): DueChip | null {
@@ -82,10 +92,16 @@ export function deadlineChip(deadline: Deadline | null, settings: Settings, now:
   const c = compareDates(p.local.date, today);
   const diff = dayNumber(p.local.date) - dayNumber(today);
   return {
-    label: relativeDay(p.local.date, today),
+    label: relativeDay(p.local.date, today, settings.dateFormat),
     tone: c < 0 ? 'overdue' : diff <= 1 ? 'today' : 'later',
     recurring: false,
-    title: `Deadline: ${weekdayName(p.local.date)}, ${monthShort(p.local.date.m)} ${p.local.date.d} ${p.local.date.y}`,
+    title:
+      `Deadline: ${longDate(p.local.date, settings.dateFormat)}` +
+      (diff < 0
+        ? ` · missed by ${plural(-diff, 'day')}`
+        : diff > 0
+          ? ` · in ${plural(diff, 'day')}`
+          : ' · today'),
   };
 }
 
@@ -98,9 +114,9 @@ export function durationLabel(d: Duration | null): string | null {
 }
 
 /** Heading for a day in Upcoming / day groups: "Dec 7 · Today · Monday". */
-export function dayHeading(date: CivilDate, today: CivilDate): string {
-  const rel = relativeDay(date, today);
-  const base = `${monthShort(date.m)} ${date.d}`;
+export function dayHeading(date: CivilDate, today: CivilDate, fmt: DateFormat = 'MDY'): string {
+  const rel = relativeDay(date, today, fmt);
+  const base = shortDate(date, fmt, today.y);
   const parts = [base];
   if (rel === 'Today' || rel === 'Tomorrow') parts.push(rel);
   parts.push(weekdayName(date));

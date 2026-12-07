@@ -21,9 +21,10 @@ import {
 import { openTask } from '../router.js';
 import { getSelection } from '../selection.js';
 import { Menu, type Anchor, type MenuEntry } from '../ui/popover.js';
-import { LabelPopover, MovePopover, PriorityPopover, SchedulePopover } from './pickers.js';
+import { LabelPopover, MovePopover, PriorityPopover } from './pickers.js';
+import { SchedulePopover } from './Scheduler.js';
 
-export type TaskPopoverKind = 'menu' | 'schedule' | 'move' | 'priority' | 'labels';
+export type TaskPopoverKind = 'menu' | 'schedule' | 'deadline' | 'move' | 'priority' | 'labels';
 
 interface Open {
   kind: TaskPopoverKind;
@@ -84,6 +85,8 @@ export function TaskPopoverHost() {
       );
     case 'schedule':
       return <SchedulePopover anchor={o.anchor} ids={o.ids} onClose={close} />;
+    case 'deadline':
+      return <SchedulePopover anchor={o.anchor} ids={o.ids} onClose={close} mode="deadline" />;
     case 'move':
       return <MovePopover anchor={o.anchor} ids={o.ids} onClose={close} />;
     case 'priority':
@@ -132,6 +135,7 @@ function menuItems(ids: Id[], anchor: Anchor): MenuEntry[] {
     { label: 'Postpone', icon: 'chevronRight', onSelect: () => scheduleTasks(ids, 'postpone') },
     { label: 'No date', icon: 'close', hint: '⇧T', onSelect: () => scheduleTasks(ids, 'none') },
     { label: 'Pick a date…', icon: 'calendar', hint: 'T', onSelect: reopen('schedule') },
+    { label: 'Deadline…', icon: 'deadline', onSelect: reopen('deadline') },
     'separator',
     { label: 'Priority…', icon: 'flag', hint: 'Y', onSelect: reopen('priority') },
     { label: 'Labels…', icon: 'label', hint: 'L', onSelect: reopen('labels') },
