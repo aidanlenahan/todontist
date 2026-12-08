@@ -18,6 +18,7 @@ import { Icon, type IconName } from '../ui/icons.js';
 import { openSheet } from '../ui/sheet.js';
 import { showToast } from '../ui/toast.js';
 import { openShortcutsHelp, ShortcutHint } from '../shell/ShortcutsHelp.js';
+import { openSettings } from '../settings/Settings.js';
 import { openQuickAdd, toggleSidebar } from '../ui-state.js';
 import { openFilterEditor, openLabelEditor } from '../views/FiltersLabels.js';
 
@@ -188,6 +189,31 @@ export function useCommands(): Command[] {
         icon: 'bell',
         keywords: 'push ntfy email reminders digest',
         run: () => openNotificationSettings(),
+      },
+      {
+        id: 'do:settings',
+        group: 'Actions',
+        label: 'Settings',
+        icon: 'settings',
+        keywords: 'preferences options account backup export import token timezone',
+        shortcut: 'settings',
+        run: () => openSettings(),
+      },
+      {
+        id: 'do:backups',
+        group: 'Actions',
+        label: 'Backups',
+        icon: 'archive',
+        keywords: 'restore download backup',
+        run: () => openSettings('backups'),
+      },
+      {
+        id: 'do:export',
+        group: 'Actions',
+        label: 'Export all data',
+        icon: 'up',
+        keywords: 'download json csv zip',
+        run: () => openSettings('data'),
       },
       {
         id: 'do:shortcuts',

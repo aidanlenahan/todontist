@@ -10,7 +10,7 @@ import {
   type ResourceType,
   type SyncResponse,
 } from '@todontist/sync';
-import { currentSeq, type DB } from '../db/database.js';
+import { currentSeq, syncEpoch, type DB } from '../db/database.js';
 import { rowToObject, Store, type Table } from '../db/store.js';
 import { createContext, type NextOccurrence } from './context.js';
 import { nextOccurrenceFromSettings } from './recurrence.js';
@@ -169,12 +169,13 @@ export class SyncEngine {
 
   read(syncToken: string, resourceTypes: ResourceType[]): Omit<SyncResponse, 'syncStatus' | 'tempIdMapping'> {
     const seq = currentSeq(this.db);
-    const parsed = syncToken === '*' ? null : parseToken(syncToken);
-    // A token from the future (e.g. after restoring a backup) can't be trusted: start over.
+    const epoch = syncEpoch(this.db);
+    const parsed = syncToken === '*' ? null : parseToken(syncToken, epoch);
+    // A token from the future (or from before a restore or wipe) can't be trusted: start over.
     const since = parsed !== null && parsed <= seq ? parsed : null;
     const full = since === null;
     const out: Omit<SyncResponse, 'syncStatus' | 'tempIdMapping'> = {
-      syncToken: String(seq),
+      syncToken: epoch ? `${epoch}.${seq}` : String(seq),
       fullSync: full,
     };
     const result = out as Record<string, unknown>;
@@ -200,8 +201,11 @@ export class SyncEngine {
   }
 }
 
-function parseToken(token: string): number | null {
-  const n = Number(token);
+/** "<seq>" before any restore, "<epoch>.<seq>" after; a token from another epoch is worthless. */
+function parseToken(token: string, epoch: string): number | null {
+  const dot = token.lastIndexOf('.');
+  if ((dot < 0 ? '' : token.slice(0, dot)) !== epoch) return null;
+  const n = Number(token.slice(dot + 1));
   return Number.isSafeInteger(n) && n >= 0 ? n : null;
 }
 

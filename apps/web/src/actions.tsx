@@ -54,7 +54,7 @@ const tasksOf = (ids: Id[]) => ids.map((id) => state().tasks[id]).filter((t): t 
 // ── Completion ──────────────────────────────────────────────────────────────
 
 let audio: AudioContext | null = null;
-function chime(): void {
+export function chime(): void {
   try {
     audio ??= new AudioContext();
     const t = audio.currentTime;

@@ -35,19 +35,24 @@ export function ensureOwner(db: DB, now = new Date().toISOString()): string {
   db.transaction(() => {
     db.prepare('INSERT INTO users (id, created_at) VALUES (?, ?)').run(ownerId, now);
     db.prepare(`INSERT INTO meta (key, value) VALUES ('seq', '0') ON CONFLICT(key) DO NOTHING`).run();
-    const seq = bumpSeq(db);
-    db.prepare(
-      `INSERT INTO projects (id, owner_id, name, color, order_key, is_inbox, created_at, updated_at, seq)
-       VALUES (?, ?, 'Inbox', 'grey', ?, 1, ?, ?, ?)`,
-    ).run(ulid(), ownerId, keyAfter(null), now, now, seq);
-    db.prepare('INSERT INTO settings (owner_id, data, updated_at, seq) VALUES (?, ?, ?, ?)').run(
-      ownerId,
-      JSON.stringify(DEFAULT_SETTINGS),
-      now,
-      seq,
-    );
+    seedOwnerData(db, ownerId, now);
   })();
   return ownerId;
+}
+
+/** A fresh Inbox and default settings (first boot, and after wiping all data). */
+export function seedOwnerData(db: DB, ownerId: string, now = new Date().toISOString()): void {
+  const seq = bumpSeq(db);
+  db.prepare(
+    `INSERT INTO projects (id, owner_id, name, color, order_key, is_inbox, created_at, updated_at, seq)
+     VALUES (?, ?, 'Inbox', 'grey', ?, 1, ?, ?, ?)`,
+  ).run(ulid(), ownerId, keyAfter(null), now, now, seq);
+  db.prepare('INSERT INTO settings (owner_id, data, updated_at, seq) VALUES (?, ?, ?, ?)').run(
+    ownerId,
+    JSON.stringify(DEFAULT_SETTINGS),
+    now,
+    seq,
+  );
 }
 
 /** Monotonic change counter; every write stamps rows with a fresh value. */
@@ -60,6 +65,24 @@ export function bumpSeq(db: DB): number {
     )
     .get() as { value: string | number };
   return Number(row.value);
+}
+
+/**
+ * Changes when the data is replaced wholesale (restore, wipe), so devices holding an older sync
+ * token do a full sync instead of applying changes on top of data that no longer exists.
+ */
+export function syncEpoch(db: DB): string {
+  const row = db.prepare(`SELECT value FROM meta WHERE key = 'sync_epoch'`).get() as
+    { value: string } | undefined;
+  return row?.value ?? '';
+}
+
+export function bumpSyncEpoch(db: DB): string {
+  const epoch = Date.now().toString(36);
+  db.prepare(
+    `INSERT INTO meta (key, value) VALUES ('sync_epoch', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+  ).run(epoch);
+  return epoch;
 }
 
 export function currentSeq(db: DB): number {

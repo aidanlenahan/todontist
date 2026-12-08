@@ -18,6 +18,7 @@ import { Popover, useAnchor } from '../ui/popover.js';
 import { showToast } from '../ui/toast.js';
 import { shortcutText } from '../keymap.js';
 import { openShortcutsHelp } from './ShortcutsHelp.js';
+import { openSettings } from '../settings/Settings.js';
 import { openNotificationSettings } from './NotificationSettings.js';
 import { SearchBox } from './SearchBox.js';
 import { openPalette } from '../palette/CommandPalette.js';
@@ -269,6 +270,18 @@ function SettingsMenu() {
           label="Settings"
           className="settings-pop"
         >
+          <button
+            type="button"
+            className="menu-item"
+            onClick={() => {
+              menu.close();
+              openSettings();
+            }}
+          >
+            <Icon name="settings" size={16} /> All settings…{' '}
+            <kbd className="menu-kbd">{shortcutText('settings')}</kbd>
+          </button>
+          <hr className="menu-sep" />
           <p className="pop-title">Theme</p>
           <div className="segmented" role="radiogroup" aria-label="Color mode">
             {(['auto', 'light', 'dark'] as const).map((m) => (

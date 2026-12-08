@@ -32,8 +32,8 @@ const tempId = (kind: string) => `tmp-${kind}-${Date.now().toString(36)}-${(seq+
 
 // ── Export / save ──────────────────────────────────────────────────────────
 
-function download(name: string, type: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+export function download(name: string, type: string, data: BlobPart) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -43,7 +43,7 @@ function download(name: string, type: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const fileName = (name: string, ext: string) =>
+export const fileName = (name: string, ext: string) =>
   `${name.replace(/[\\/:*?"<>|]+/g, '').trim() || 'project'}.${ext}`;
 
 export function exportProject(projectId: Id, format: 'csv' | 'json'): void {

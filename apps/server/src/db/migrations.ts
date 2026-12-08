@@ -258,4 +258,15 @@ export const MIGRATIONS: string[] = [
   END;
   INSERT INTO tasks_fts(tasks_fts) VALUES ('rebuild');
   `,
+  /* 4: personal API tokens (only a hash is kept) */ `
+  CREATE TABLE api_tokens (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id),
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    prefix TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT
+  );
+  `,
 ];

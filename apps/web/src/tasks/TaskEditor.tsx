@@ -19,11 +19,14 @@ import { confirmDialog } from '../ui/dialog.js';
 import { Icon, type IconName } from '../ui/icons.js';
 import type { QuickAddDefaults } from '../ui-state.js';
 import { parseInput } from './add.js';
+import { buttonTypes, QuickAddActions } from './QuickAddActions.js';
 
 export interface EditorSubmit {
   text: string;
   parsed: QuickAddResult;
   description: string;
+  /** Picked with the Attachment button (only with `allowAttachments`). */
+  files: File[];
 }
 
 interface Suggestion {
@@ -71,6 +74,7 @@ export function TaskEditor({
   footerStart,
   onPasteLines,
   onPasteFiles,
+  allowAttachments = false,
 }: {
   initialText?: string;
   initialDescription?: string;
@@ -87,6 +91,8 @@ export function TaskEditor({
   onPasteLines?: (lines: string[]) => void;
   /** Pasting files: add a task per file with the file attached. */
   onPasteFiles?: (files: File[]) => void;
+  /** Show the Attachment button; the files come with onSubmit. */
+  allowAttachments?: boolean;
 }) {
   const { state } = useData();
   const [text, setText] = useState(initialText);
@@ -96,6 +102,7 @@ export function TaskEditor({
   const [caret, setCaret] = useState(initialText.length);
   const [active, setActive] = useState(0);
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const ref = useRef<HTMLTextAreaElement>(null);
   const descRef = useRef<HTMLTextAreaElement>(null);
 
@@ -192,13 +199,18 @@ export function TaskEditor({
     });
   };
 
+  // Single values with a button of their own show there; the rest (project, labels, reminders…) here.
+  const onButtons = new Set(buttonTypes(state.settings.quickAdd.chips));
+  const recognised = parsed.highlights.filter((h) => !onButtons.has(h.type));
+
   // ── Submit ────────────────────────────────────────────────────────────
   const submit = () => {
     if (!parsed.content.trim()) return;
-    onSubmit({ text, parsed, description: description.trim() });
+    onSubmit({ text, parsed, description: description.trim(), files });
     if (keepOpen) {
       setText('');
       setDescription('');
+      setFiles([]);
       setIgnore([]);
       setCaret(0);
       ref.current?.focus();
@@ -343,9 +355,9 @@ export function TaskEditor({
           }}
         />
       )}
-      {parsed.highlights.length > 0 && (
+      {recognised.length > 0 && (
         <div className="editor-chips" aria-label="Recognised">
-          {parsed.highlights.map((h) => (
+          {recognised.map((h) => (
             <span key={`${h.start}-${h.type}`} className={`chip hl-${h.type}`}>
               <Icon name={CHIP_ICON[h.type] ?? 'label'} size={13} />
               {h.text}
@@ -362,6 +374,21 @@ export function TaskEditor({
           ))}
         </div>
       )}
+      <QuickAddActions
+        text={text}
+        parsed={parsed}
+        onKeepAsText={(h) => setIgnore((ig) => [...ig, { start: h.start, end: h.end }])}
+        onText={(next) => {
+          setText(next);
+          setCaret(next.length);
+          requestAnimationFrame(() => {
+            ref.current?.focus();
+            ref.current?.setSelectionRange(next.length, next.length);
+          });
+        }}
+        files={allowAttachments ? files : undefined}
+        onFiles={allowAttachments ? setFiles : undefined}
+      />
       <div className="editor-foot">
         <div className="editor-foot-start">{footerStart}</div>
         <button type="button" className="btn" onClick={onCancel}>

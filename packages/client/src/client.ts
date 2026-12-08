@@ -120,7 +120,9 @@ export class SyncClient {
     this.ready = true;
     this.rebase();
     this.unsubscribeEvents = this.opts.transport.subscribe?.((seq) => {
-      if (seq < 0 || seq > Number(this.token)) this.schedule(0);
+      // Tokens are "<seq>" or "<epoch>.<seq>"; a negative seq means "data replaced, resync".
+      const mine = Number(this.token.slice(this.token.lastIndexOf('.') + 1));
+      if (seq < 0 || !(seq <= mine)) this.schedule(0);
     });
     const pollMs = this.opts.pollMs ?? 60_000;
     if (pollMs > 0) this.pollTimer = setInterval(() => this.schedule(0), pollMs);

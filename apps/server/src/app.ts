@@ -9,6 +9,8 @@ import type { Config } from './config.js';
 import { ensureOwner, openDatabase, type DB } from './db/database.js';
 import { createChannels, type Channels } from './notify/channels.js';
 import { Notifier } from './notify/service.js';
+import { verifyToken } from './db/tokens.js';
+import { adminRoutes } from './routes/admin.js';
 import { notifyRoutes } from './routes/notify.js';
 import { searchRoutes } from './routes/search.js';
 import { ChangeHub, syncRoutes } from './routes/sync.js';
@@ -70,6 +72,7 @@ export function createApp(config: Config, opts: AppOptions = {}) {
       allowedEmails: config.ACCESS_ALLOWED_EMAILS,
       allowedServiceTokens: config.ACCESS_ALLOWED_SERVICE_TOKENS,
       publicPaths: ['/healthz'],
+      verifyApiToken: (t) => verifyToken(db, t),
       ...opts.access,
     }),
   );
@@ -81,6 +84,11 @@ export function createApp(config: Config, opts: AppOptions = {}) {
   api.route('/', uploadRoutes(db, ownerId, config.DATA_DIR));
   api.route('/', notifyRoutes(notifier));
   api.route('/', searchRoutes(db, ownerId));
+  // After a restore or wipe, tell open devices to resync (seq -1 = data replaced).
+  api.route(
+    '/',
+    adminRoutes(db, ownerId, config.DATA_DIR, () => hub.publish(-1)),
+  );
   api.all('*', (c) => c.json({ error: 'not_found' }, 404));
   app.route('/api/v1', api);
 

@@ -271,12 +271,15 @@ Done 2026-12-08. Code: `apps/web/src/keymap.ts` (registry, chords, conflicts, di
 
 ## Phase 12 — Settings
 
-- [ ] General: home view, timezone (auto-detect + manual), date format, time format, start of week, next-week day, weekend day, smart date recognition, language (English only at first; keep strings in i18n files)
-- [ ] Theme, sidebar (show/hide views, task counts), Quick Add (chips visibility/order, action labels, show description)
-- [ ] Reminders (auto-reminder lead time, channels), Notifications (digest, morning/evening), Productivity (goals, karma on/off, days off, vacation mode, celebrations), Sound
-- [ ] Integrations: iCal URLs (account + per project, regenerate), email-in addresses, API tokens (create/revoke)
-- [ ] Backups: list, download, create now, restore (upload)
-- [ ] Data: export everything (JSON + CSV zip), import from original app, danger zone (wipe)
+Done 2026-12-08. Code: `apps/web/src/settings/` (`Settings.tsx`, `admin-api.ts`, `chips.ts`, `zip.ts`), `tasks/QuickAddActions.tsx` + `qa-text.ts`; server `db/admin.ts`, `db/tokens.ts`, `routes/admin.ts`, migration 4 (`api_tokens`), sync epoch in `meta`.
+
+- [x] Settings dialog (`Ctrl+,`, `O S`, gear menu › All settings, palette): General (home view, time zone with "use this device's", date/time format, start of week, next-week and weekend day, smart date recognition, completion sound, reset sub-tasks on repeat). Language is English only; strings are **not** extracted to i18n files yet (deferred until a second language is wanted).
+- [x] Theme (mode + accent cards), Sidebar (show/hide each view, task counts), Quick Add: buttons under the task name (Date, Deadline, Priority, Reminders, Labels, Duration, Attachment) that write Quick Add text; which and in what order, icons-only option, always-show-description. Single values (date, deadline, priority, duration) show on their button with × = keep as text.
+- [x] Reminders & notifications (same panel as before), Productivity (daily/weekly goal, days off, vacation, karma, celebrations: settings only, used in Phase 13), Keyboard shortcuts (opens the overlay)
+- [x] Integrations: API tokens (create once-shown / list / revoke; SHA-256 hash stored; `Authorization: Bearer`; tokens can't reach tokens, backups or data routes). iCal feeds and email-in moved to Phase 15.
+- [x] Backups: list (daily 21 + 10 others), download, back up now, restore from upload (validated, migrated in a scratch copy, copied in one transaction, safety backup first; push devices, tokens and notification history kept)
+- [x] Data: export everything (server JSON incl. completed) and projects as a CSV zip; import a project (templates dialog); delete everything (typed phrase, safety backup first). After restore/wipe the sync epoch changes so every device does a full sync. Import from the original app via its API is Phase 15.
+- [x] Fix: Escape in a popover no longer also closes the Quick Add / task dialog around it
 
 ## Phase 13 — Productivity & Karma
 

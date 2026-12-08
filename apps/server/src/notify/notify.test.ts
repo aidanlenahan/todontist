@@ -39,7 +39,13 @@ function setup(start = '2026-12-07T14:00:00Z') {
   const config = loadConfig({ AUTH_MODE: 'dev', DATA_DIR: dataDir, STATIC_DIR: '/nonexistent' });
   const channels = new FakeChannels();
   let now = T(start);
-  const a = createApp(config, { db: openDatabase(':memory:'), channels, clock: () => now });
+  const a = createApp(config, {
+    db: openDatabase(':memory:'),
+    channels,
+    clock: () => now,
+    // Recurring tasks advance from the test's clock, not today's date.
+    engine: { clock: () => new Date(now) },
+  });
   const run = (commands: { type: string; args: Record<string, unknown>; tempId?: string }[]) =>
     loose(
       a.engine.sync({

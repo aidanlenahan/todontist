@@ -6,6 +6,7 @@ import { openPalette } from './palette/CommandPalette.js';
 import { installKeyboard } from './keyboard.js';
 import { setOverridesSource, useShortcuts, type Overrides } from './keymap.js';
 import { ChordIndicator, KEYMAP_VIEW_KEY, openShortcutsHelp } from './shell/ShortcutsHelp.js';
+import { openSettings } from './settings/Settings.js';
 import { openTemplates } from './templates/TemplatesDialog.js';
 import { backgroundRoute, Link, navigate, useRoute, type Route } from './router.js';
 import { Sidebar } from './shell/Sidebar.js';
@@ -232,8 +233,8 @@ function useShellKeys() {
     sidebar: () => toggleSidebar(),
     help: () => openShortcutsHelp(),
     undo: () => runUndoToast(),
-    settings: click('.topbar [aria-label="Settings"]'),
-    'open-settings': click('.topbar [aria-label="Settings"]'),
+    settings: () => openSettings(),
+    'open-settings': () => openSettings(),
     'open-notifications': click('.topbar .icon-btn.bell'),
     'open-templates': () => openTemplates(),
     print: () => window.print(),

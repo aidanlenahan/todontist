@@ -68,6 +68,8 @@ export function Popover({
     };
     const key = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // preventDefault too, or a surrounding <dialog> (Quick Add, task detail) closes as well.
+        e.preventDefault();
         e.stopPropagation();
         onClose();
         if (anchor instanceof HTMLElement) anchor.focus();

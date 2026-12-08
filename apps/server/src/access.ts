@@ -10,7 +10,10 @@ import { createMiddleware } from 'hono/factory';
  */
 
 export type Identity =
-  { kind: 'user'; email: string } | { kind: 'service'; clientId: string } | { kind: 'dev'; email: string };
+  | { kind: 'user'; email: string }
+  | { kind: 'service'; clientId: string }
+  | { kind: 'dev'; email: string }
+  | { kind: 'token'; tokenId: string };
 
 export type AccessEnv = { Variables: { identity: Identity } };
 
@@ -24,6 +27,8 @@ export interface AccessOptions {
   jwks?: JWTVerifyGetKey;
   /** Paths that skip verification entirely (exact match). */
   publicPaths?: string[];
+  /** Personal API tokens (Authorization: Bearer tdt_…): returns the token id when valid. */
+  verifyApiToken?: (token: string) => string | null;
 }
 
 export function accessMiddleware(opts: AccessOptions) {
@@ -38,6 +43,16 @@ export function accessMiddleware(opts: AccessOptions) {
 
   return createMiddleware<AccessEnv>(async (c, next) => {
     if (publicPaths.has(c.req.path)) return next();
+
+    // A personal API token, for scripts. (Cloudflare Access still has to let the request through:
+    // use an Access service token alongside it, or a bypass rule for /api/v1.)
+    const bearer = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') ?? '')?.[1];
+    if (bearer && opts.verifyApiToken) {
+      const tokenId = opts.verifyApiToken(bearer);
+      if (!tokenId) return c.json({ error: 'invalid_token' }, 401);
+      c.set('identity', { kind: 'token', tokenId });
+      return next();
+    }
 
     if (opts.mode === 'dev' || !jwks) {
       c.set('identity', { kind: 'dev', email: 'dev@localhost' });

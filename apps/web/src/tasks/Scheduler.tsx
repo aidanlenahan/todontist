@@ -84,7 +84,7 @@ export function describeDue(due: Due, settings: Settings): string {
 }
 
 /** Tasks per day for the calendar's load bars. */
-function useDayLoads(): Map<string, DayLoad> {
+export function useDayLoads(): Map<string, DayLoad> {
   const { state } = useData();
   return useMemo(() => {
     const m = new Map<string, DayLoad>();

@@ -22,7 +22,17 @@ import { openSheet } from '../ui/sheet.js';
 import { showToast } from '../ui/toast.js';
 
 export function openNotificationSettings(): void {
-  openSheet((close) => <NotificationSettings onClose={close} />);
+  openSheet((close) => (
+    <Modal label="Notification settings" onClose={close} className="dialog-large notify-settings">
+      <h2 className="dialog-title">Notifications</h2>
+      <NotificationSettingsBody />
+      <div className="dialog-actions">
+        <button type="button" className="btn btn-primary" onClick={close}>
+          Done
+        </button>
+      </div>
+    </Modal>
+  ));
 }
 
 const patch = (args: SettingsPatch) => run({ type: 'settings_update', args }, { toast: false, undo: false });
@@ -63,7 +73,8 @@ function since(iso: string | null): string {
   return `used ${Math.round(m / 1440)} d ago`;
 }
 
-function NotificationSettings({ onClose }: { onClose: () => void }) {
+/** The settings themselves: shown in their own dialog and in Settings › Notifications. */
+export function NotificationSettingsBody() {
   const { state } = useData();
   const s = state.settings;
   const n = s.notifications;
@@ -102,9 +113,7 @@ function NotificationSettings({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal label="Notification settings" onClose={onClose} className="dialog-large notify-settings">
-      <h2 className="dialog-title">Notifications</h2>
-
+    <div className="notify-settings">
       <section className="ns-block">
         <h3>This device</h3>
         {!me || !config ? (
@@ -337,13 +346,7 @@ function NotificationSettings({ onClose }: { onClose: () => void }) {
           </select>
         </label>
       </section>
-
-      <div className="dialog-actions">
-        <button type="button" className="btn btn-primary" onClick={onClose}>
-          Done
-        </button>
-      </div>
-    </Modal>
+    </div>
   );
 }
 

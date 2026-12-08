@@ -1,4 +1,5 @@
 /** Quick Add (Q, the + button, the mobile FAB). */
+import type { NewCommand } from '@todontist/client';
 import { run, state } from '../actions.js';
 import { useData } from '../data.js';
 import { colorHex } from '../format.js';
@@ -20,9 +21,11 @@ export function QuickAddModal() {
         placeholder="e.g. Water the plants every sat 9am #Home p2"
         footerStart={<Place defaults={quickAdd.defaults} />}
         onCancel={closeQuickAdd}
-        onSubmit={({ parsed, description }) => {
+        allowAttachments
+        onSubmit={({ parsed, description, files }) => {
           const r = addCommands(parsed, state(), { defaults: quickAdd.defaults, description });
-          if (r) run(r.commands, { toast: 'Task added' });
+          if (r && files.length) void addWithFiles(r.commands, r.taskId, files);
+          else if (r) run(r.commands, { toast: 'Task added' });
           closeQuickAdd();
         }}
         onPasteLines={(lines) => {
@@ -36,6 +39,34 @@ export function QuickAddModal() {
       />
     </Modal>
   );
+}
+
+/** Uploads the files, then adds the task with one comment per file (all at once, so it can be undone). */
+async function addWithFiles(commands: NewCommand[], taskId: string, files: File[]): Promise<void> {
+  const id = showToast({
+    message: `Uploading ${files.length > 1 ? `${files.length} files` : files[0]!.name}…`,
+    timeout: 0,
+  });
+  try {
+    const uploaded = [];
+    for (const f of files) uploaded.push(await uploadFile(f));
+    run(
+      [
+        ...commands,
+        ...uploaded.map((attachment): NewCommand => ({
+          type: 'comment_add',
+          args: { taskId, content: '', attachment },
+        })),
+      ],
+      { toast: 'Task added' },
+    );
+  } catch (e) {
+    // Don't lose the task: add it without the files.
+    run(commands, { toast: false });
+    showToast({ message: `Task added, but the upload failed: ${(e as Error).message}`, tone: 'error' });
+  } finally {
+    dismissToast(id);
+  }
 }
 
 /** One task per pasted file, named after the file, with the file attached as a comment. */
