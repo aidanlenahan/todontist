@@ -18,6 +18,7 @@ import {
   state,
   uncompleteTasks,
 } from '../actions.js';
+import { shortcutText } from '../keymap.js';
 import { openTask } from '../router.js';
 import { getSelection } from '../selection.js';
 import { Menu, type Anchor, type MenuEntry } from '../ui/popover.js';
@@ -111,7 +112,7 @@ function menuItems(ids: Id[], anchor: Anchor): MenuEntry[] {
   const items: MenuEntry[] = [];
   if (one) {
     items.push(
-      { label: 'Open', icon: 'external', hint: 'Enter', onSelect: () => openTask(one.id) },
+      { label: 'Open', icon: 'external', hint: shortcutText('task-open'), onSelect: () => openTask(one.id) },
       {
         label: 'Add task above',
         icon: 'up',
@@ -133,13 +134,23 @@ function menuItems(ids: Id[], anchor: Anchor): MenuEntry[] {
     { label: 'This weekend', icon: 'calendar', onSelect: () => scheduleTasks(ids, 'weekend') },
     { label: 'Next week', icon: 'upcoming', onSelect: () => scheduleTasks(ids, 'next-week') },
     { label: 'Postpone', icon: 'chevronRight', onSelect: () => scheduleTasks(ids, 'postpone') },
-    { label: 'No date', icon: 'close', hint: '⇧T', onSelect: () => scheduleTasks(ids, 'none') },
-    { label: 'Pick a date…', icon: 'calendar', hint: 'T', onSelect: reopen('schedule') },
+    {
+      label: 'No date',
+      icon: 'close',
+      hint: shortcutText('task-unschedule'),
+      onSelect: () => scheduleTasks(ids, 'none'),
+    },
+    {
+      label: 'Pick a date…',
+      icon: 'calendar',
+      hint: shortcutText('task-schedule'),
+      onSelect: reopen('schedule'),
+    },
     { label: 'Deadline…', icon: 'deadline', onSelect: reopen('deadline') },
     'separator',
-    { label: 'Priority…', icon: 'flag', hint: 'Y', onSelect: reopen('priority') },
-    { label: 'Labels…', icon: 'label', hint: 'L', onSelect: reopen('labels') },
-    { label: 'Move to…', icon: 'move', hint: 'V', onSelect: reopen('move') },
+    { label: 'Priority…', icon: 'flag', hint: shortcutText('task-priority'), onSelect: reopen('priority') },
+    { label: 'Labels…', icon: 'label', hint: shortcutText('task-labels'), onSelect: reopen('labels') },
+    { label: 'Move to…', icon: 'move', hint: shortcutText('task-move'), onSelect: reopen('move') },
     'separator',
   );
   if (one) {
@@ -149,14 +160,14 @@ function menuItems(ids: Id[], anchor: Anchor): MenuEntry[] {
       {
         label: 'Indent',
         icon: 'indent',
-        hint: 'Ctrl+]',
+        hint: shortcutText('task-indent'),
         disabled: !canIndent,
         onSelect: () => indentTask(one.id),
       },
       {
         label: 'Outdent',
         icon: 'outdent',
-        hint: 'Ctrl+[',
+        hint: shortcutText('task-outdent'),
         disabled: !one.parentId,
         onSelect: () => outdentTask(one.id),
       },
@@ -169,7 +180,7 @@ function menuItems(ids: Id[], anchor: Anchor): MenuEntry[] {
           {
             label: 'Copy link',
             icon: 'link' as const,
-            hint: 'Ctrl+⇧C',
+            hint: shortcutText('task-copy-link'),
             onSelect: () => void copyTaskLink(one.id),
           },
         ]
@@ -189,7 +200,7 @@ function menuItems(ids: Id[], anchor: Anchor): MenuEntry[] {
       items.push({
         label: 'Complete',
         icon: 'done',
-        hint: 'E',
+        hint: shortcutText('task-complete'),
         onSelect: () => completeTasks(completable.map((t) => t.id)),
       });
       if (completable.some((t) => t.due?.isRecurring))
@@ -208,7 +219,7 @@ function menuItems(ids: Id[], anchor: Anchor): MenuEntry[] {
     label: 'Delete',
     icon: 'trash',
     danger: true,
-    hint: '⇧Del',
+    hint: shortcutText('task-delete'),
     onSelect: () => void deleteTasks(ids),
   });
   return items;

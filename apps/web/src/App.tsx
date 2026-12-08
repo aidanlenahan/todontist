@@ -3,7 +3,10 @@ import { useEffect } from 'react';
 import { client, signInAgain, startClient, useData } from './data.js';
 import { DndRoot } from './dnd.js';
 import { openPalette } from './palette/CommandPalette.js';
-import { combo, installKeyboard, isTyping, useKeys } from './keyboard.js';
+import { installKeyboard } from './keyboard.js';
+import { setOverridesSource, useShortcuts, type Overrides } from './keymap.js';
+import { ChordIndicator, KEYMAP_VIEW_KEY, openShortcutsHelp } from './shell/ShortcutsHelp.js';
+import { openTemplates } from './templates/TemplatesDialog.js';
 import { backgroundRoute, Link, navigate, useRoute, type Route } from './router.js';
 import { Sidebar } from './shell/Sidebar.js';
 import { TopBar } from './shell/TopBar.js';
@@ -16,7 +19,7 @@ import { useThemeSetting } from './theme.js';
 import { DialogHost } from './ui/dialog.js';
 import { SheetHost } from './ui/sheet.js';
 import { Icon } from './ui/icons.js';
-import { Toaster } from './ui/toast.js';
+import { runUndoToast, Toaster } from './ui/toast.js';
 import { closeDrawerOnMobile, openQuickAdd, toggleSidebar, useUi } from './ui-state.js';
 import {
   ActivityView,
@@ -81,6 +84,7 @@ export function App() {
         <TaskPopoverHost />
         <QuickAddModal />
         <Toaster />
+        <ChordIndicator />
         <SheetHost />
         <DialogHost />
       </div>
@@ -207,49 +211,49 @@ function useAutoTimezone() {
 }
 
 function useShellKeys() {
-  useKeys((e) => {
-    const k = combo(e);
-    const go = (r: Route) => {
-      navigate(r);
-      return true;
-    };
-    if (k === 'ctrl+1') return go({ name: 'inbox' });
-    if (k === 'ctrl+2') return go({ name: 'today' });
-    if (k === 'ctrl+3') return go({ name: 'upcoming', date: null });
-    if (k === 'ctrl+4') return go({ name: 'filters-labels' });
-    if (k === 'ctrl+k') {
-      openPalette();
-      return true;
-    }
-    if (k === 'ctrl+f') {
+  const go = (r: Route) => () => navigate(r);
+  const click = (selector: string) => () => {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (!el) return false;
+    el.click();
+    return true;
+  };
+  useShortcuts({
+    'quick-add': () => openQuickAdd(),
+    search: () => {
       const box = document.getElementById('global-search') as HTMLInputElement | null;
       if (!box) return false;
       box.focus();
       box.select();
       return true;
-    }
-    if (isTyping(e)) return false;
-    if (k === 'm') {
-      toggleSidebar();
-      return true;
-    }
-    if (k === 'q') {
-      openQuickAdd();
-      return true;
-    }
-    if (k === '/' || k === 'f') {
-      document.getElementById('global-search')?.focus();
-      return true;
-    }
-    // Back/forward; task lists take these keys first for indent/outdent when a task is focused.
-    if (k === 'ctrl+[') {
-      history.back();
-      return true;
-    }
-    if (k === 'ctrl+]') {
-      history.forward();
-      return true;
-    }
-    return false;
+    },
+    palette: () => openPalette(),
+    'open-palette': () => openPalette(),
+    sidebar: () => toggleSidebar(),
+    help: () => openShortcutsHelp(),
+    undo: () => runUndoToast(),
+    settings: click('.topbar [aria-label="Settings"]'),
+    'open-settings': click('.topbar [aria-label="Settings"]'),
+    'open-notifications': click('.topbar .icon-btn.bell'),
+    'open-templates': () => openTemplates(),
+    print: () => window.print(),
+    back: () => history.back(),
+    forward: () => history.forward(),
+    'go-inbox': go({ name: 'inbox' }),
+    'go-today': go({ name: 'today' }),
+    'go-upcoming': go({ name: 'upcoming', date: null }),
+    'go-filters-labels': go({ name: 'filters-labels' }),
+    'go-completed': go({ name: 'completed' }),
+    'go-activity': go({ name: 'activity' }),
+    'go-home': () => navigate(homeRoute(client.getSnapshot().state.settings.homeView)),
+    'go-project': () => openPalette({ only: 'Projects' }),
   });
 }
+
+// Remapped shortcuts are synced like other view settings.
+setOverridesSource(
+  () =>
+    Object.values(client.getSnapshot().state.viewOptions).find(
+      (v) => v.viewKey === KEYMAP_VIEW_KEY && !v.deletedAt,
+    )?.options as Overrides | undefined,
+);

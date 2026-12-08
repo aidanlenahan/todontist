@@ -23,6 +23,15 @@ export function showToast(t: Omit<Toast, 'id' | 'timeout'> & { timeout?: number 
   return toast.id;
 }
 
+/** Runs the newest toast's Undo, if one is showing (Ctrl+Z). Returns false when there is none. */
+export function runUndoToast(): boolean {
+  const t = [...toasts].reverse().find((x) => x.action?.label === 'Undo');
+  if (!t) return false;
+  t.action!.run();
+  dismissToast(t.id);
+  return true;
+}
+
 export function dismissToast(id: number): void {
   toasts = toasts.filter((t) => t.id !== id);
   emit();

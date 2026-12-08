@@ -263,9 +263,11 @@ Done 2026-12-08. Code: `apps/web/src/search/` (`match.ts` ranking/fuzzy/recents,
 
 ## Phase 11 — Keyboard shortcuts
 
-- [ ] Central keymap registry (scopes: global, list, task detail, board, calendar, upcoming) with conflict checks
-- [ ] Implement every shortcut in inventory §7 incl. `G`/`O` chords
-- [ ] `?` overlay listing shortcuts; optional remapping in settings
+Done 2026-12-08. Code: `apps/web/src/keymap.ts` (registry, chords, conflicts, dispatcher), `shell/ShortcutsHelp.tsx` (overlay, remapping, chord badge); handlers in `App.tsx`, `tasks/keys.ts`, `views/views.tsx`, `views/Calendar.tsx`.
+
+- [x] Central keymap registry with scopes (global, list, project, upcoming/calendar): the most specific handler runs first and passes the key on when it doesn't apply (`T` schedules the focused task, else jumps to today in Upcoming; `Ctrl+[` outdents, else goes back). Conflict checks flag duplicates and keys that start a chord; overlaps that ship by default are allowed. The task modal keeps its own keys and opts into list keys.
+- [x] Every shortcut in inventory §7, incl. `G I/T/U/L/P/V/A/H` and `O P/S/T/N` chords (1.5 s window, badge while waiting), `Ctrl+Z` undo while the toast shows, `Ctrl+,`, `C` comment, `,` toolbar, project `S`, `Shift+V`, `D/P/N` (again = manual), `W`, `Ctrl+Alt+0`, `Shift+←/→`
+- [x] `?` overlay (also in the settings menu and palette): searchable, grouped; click a key to remove it, `+` to record one (single key or chord), per-shortcut and global reset. Remaps sync via view_options `keymap`; menu and palette hints follow them.
 
 ## Phase 12 — Settings
 

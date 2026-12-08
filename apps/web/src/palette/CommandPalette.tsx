@@ -17,6 +17,7 @@ import { Modal } from '../ui/dialog.js';
 import { Icon, type IconName } from '../ui/icons.js';
 import { openSheet } from '../ui/sheet.js';
 import { showToast } from '../ui/toast.js';
+import { openShortcutsHelp, ShortcutHint } from '../shell/ShortcutsHelp.js';
 import { openQuickAdd, toggleSidebar } from '../ui-state.js';
 import { openFilterEditor, openLabelEditor } from '../views/FiltersLabels.js';
 
@@ -28,17 +29,20 @@ export interface Command {
   iconColor?: string;
   /** Extra words that should match ("dark mode" → "theme") */
   keywords?: string;
+  /** Shortcut id in keymap.ts; its first key is shown as a hint. */
   shortcut?: string;
   hint?: string;
   run: () => void;
 }
 
 let open = false;
-export function openPalette(): void {
+/** `only`: restrict to one group (G P opens it as a project picker). */
+export function openPalette(opts: { only?: Command['group'] } = {}): void {
   if (open) return;
   open = true;
   openSheet((close) => (
     <CommandPalette
+      only={opts.only}
       onClose={() => {
         open = false;
         close();
@@ -84,7 +88,7 @@ export function useCommands(): Command[] {
         group: 'Go to',
         label: 'Inbox',
         icon: 'inbox',
-        shortcut: 'Ctrl+1',
+        shortcut: 'go-inbox',
         run: go({ name: 'inbox' }),
       },
       {
@@ -92,7 +96,7 @@ export function useCommands(): Command[] {
         group: 'Go to',
         label: 'Today',
         icon: 'today',
-        shortcut: 'Ctrl+2',
+        shortcut: 'go-today',
         run: go({ name: 'today' }),
       },
       {
@@ -100,7 +104,7 @@ export function useCommands(): Command[] {
         group: 'Go to',
         label: 'Upcoming',
         icon: 'upcoming',
-        shortcut: 'Ctrl+3',
+        shortcut: 'go-upcoming',
         run: go({ name: 'upcoming', date: null }),
       },
       {
@@ -108,7 +112,7 @@ export function useCommands(): Command[] {
         group: 'Go to',
         label: 'Filters & Labels',
         icon: 'filter',
-        shortcut: 'Ctrl+4',
+        shortcut: 'go-filters-labels',
         run: go({ name: 'filters-labels' }),
       },
       {
@@ -132,7 +136,7 @@ export function useCommands(): Command[] {
         group: 'Go to',
         label: 'Search',
         icon: 'search',
-        shortcut: '/',
+        shortcut: 'search',
         run: go({ name: 'search', q: '' }),
       },
 
@@ -141,7 +145,7 @@ export function useCommands(): Command[] {
         group: 'Actions',
         label: 'Add task',
         icon: 'plus',
-        shortcut: 'Q',
+        shortcut: 'quick-add',
         keywords: 'new create',
         run: () => openQuickAdd(),
       },
@@ -186,11 +190,20 @@ export function useCommands(): Command[] {
         run: () => openNotificationSettings(),
       },
       {
+        id: 'do:shortcuts',
+        group: 'Actions',
+        label: 'Keyboard shortcuts',
+        icon: 'keyboard',
+        keywords: 'keys hotkeys keymap remap help',
+        shortcut: 'help',
+        run: () => openShortcutsHelp(),
+      },
+      {
         id: 'do:sidebar',
         group: 'Actions',
         label: 'Toggle sidebar',
         icon: 'sidebar',
-        shortcut: 'M',
+        shortcut: 'sidebar',
         keywords: 'menu hide show',
         run: () => toggleSidebar(),
       },
@@ -309,14 +322,15 @@ export function rankCommands(cmds: Command[], query: string, recent: string[] = 
   return scored.sort((a, b) => b.score - a.score).slice(0, 50);
 }
 
-function CommandPalette({ onClose }: { onClose: () => void }) {
-  const cmds = useCommands();
+function CommandPalette({ onClose, only }: { onClose: () => void; only?: Command['group'] }) {
+  const all = useCommands();
+  const cmds = useMemo(() => (only ? all.filter((c) => c.group === only) : all), [all, only]);
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
   const rows = useMemo(() => {
     const r = rankCommands(cmds, q, recentIds());
-    if (q.trim())
+    if (q.trim() && !only)
       r.push({
         cmd: {
           id: 'search',
@@ -328,7 +342,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
         indices: [],
       });
     return r;
-  }, [cmds, q]);
+  }, [cmds, q, only]);
 
   const runRow = (row: Row | undefined) => {
     if (!row) return;
@@ -356,7 +370,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
           aria-controls="palette-list"
           aria-activedescendant={rows[active] ? `palette-${active}` : undefined}
           aria-label="Type a command or search"
-          placeholder="Jump to or do anything…"
+          placeholder={only ? `${only}…` : 'Jump to or do anything…'}
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -438,7 +452,7 @@ function PaletteRow({
         </span>
         {cmd.hint && <span className="palette-hint">{cmd.hint}</span>}
         {showGroup && <span className="palette-group">{cmd.group}</span>}
-        {cmd.shortcut && <kbd>{cmd.shortcut}</kbd>}
+        {cmd.shortcut && <ShortcutHint id={cmd.shortcut} />}
       </li>
     </>
   );

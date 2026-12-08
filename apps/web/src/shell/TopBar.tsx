@@ -16,6 +16,8 @@ import { ACCENTS, formatTheme, parseTheme, type Theme } from '../theme.js';
 import { Icon } from '../ui/icons.js';
 import { Popover, useAnchor } from '../ui/popover.js';
 import { showToast } from '../ui/toast.js';
+import { shortcutText } from '../keymap.js';
+import { openShortcutsHelp } from './ShortcutsHelp.js';
 import { openNotificationSettings } from './NotificationSettings.js';
 import { SearchBox } from './SearchBox.js';
 import { openPalette } from '../palette/CommandPalette.js';
@@ -316,7 +318,19 @@ function SettingsMenu() {
               openPalette();
             }}
           >
-            <Icon name="search" size={16} /> Command palette <kbd className="menu-kbd">Ctrl K</kbd>
+            <Icon name="search" size={16} /> Command palette{' '}
+            <kbd className="menu-kbd">{shortcutText('palette')}</kbd>
+          </button>
+          <button
+            type="button"
+            className="menu-item"
+            onClick={() => {
+              menu.close();
+              openShortcutsHelp();
+            }}
+          >
+            <Icon name="keyboard" size={16} /> Keyboard shortcuts{' '}
+            <kbd className="menu-kbd">{shortcutText('help')}</kbd>
           </button>
           <label className="check-row">
             <input

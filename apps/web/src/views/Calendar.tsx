@@ -36,6 +36,7 @@ import { colorHex, formatTimeOfDay, monthShort, todayDate, WEEKDAYS_SHORT, weekd
 import { plainText } from '../markdown.js';
 import { openTask } from '../router.js';
 import { focusTask, getSelection, toggleSelect, useSelection } from '../selection.js';
+import { useShortcuts } from '../keymap.js';
 import { Icon } from '../ui/icons.js';
 import { isMobile, openQuickAdd, type QuickAddDefaults } from '../ui-state.js';
 import { menuTargets, openTaskPopover } from '../tasks/TaskMenu.js';
@@ -308,6 +309,11 @@ export function CalendarLayout({
           }
         : addDays(a, dir * (range === 'week' ? 7 : 3)),
     );
+  useShortcuts({
+    'period-today': () => setAnchor(today),
+    'period-prev': () => step(-1),
+    'period-next': () => step(1),
+  });
   const title =
     range === 'month'
       ? `${MONTHS_LONG[anchor.m - 1]} ${anchor.y}`

@@ -12,6 +12,7 @@ import {
   runFilter,
   type CivilDate,
   type Id,
+  type Project,
   type Task,
 } from '@todontist/core';
 import {
@@ -25,7 +26,10 @@ import {
   todayView,
   upcomingView,
 } from '@todontist/client';
-import { run, scheduleTasks, type QuickDate } from '../actions.js';
+import { run, scheduleTasks, state, type QuickDate } from '../actions.js';
+import { shortcutText, useShortcuts } from '../keymap.js';
+import { showToast } from '../ui/toast.js';
+import type { SortBy } from './options.js';
 import { apiFetch } from '../api.js';
 import { useData, useNow } from '../data.js';
 import { colorHex, dayHeading, monthShort, plural, relativeDay, todayDate, weekdayName } from '../format.js';
@@ -39,7 +43,7 @@ import { sectionBuckets, type Bucket } from './arrange.js';
 import { DisplayMenu } from './DisplayMenu.js';
 import { openFilterEditor, openLabelEditor } from './FiltersLabels.js';
 import { TaskLayout } from './Layout.js';
-import { useViewOptions } from './view-options.js';
+import { setViewOptions, useViewOptions } from './view-options.js';
 import { ProjectMark, sectionLimitReached } from '../shell/ProjectEditor.js';
 import { confirmDialog, promptDialog } from '../ui/dialog.js';
 import { EmptyState } from '../ui/empty.js';
@@ -209,6 +213,17 @@ export function UpcomingView({ date }: { date: string | null }) {
   useTitle('Upcoming');
   const go = (d: string | null) => navigate({ name: 'upcoming', date: d }, { replace: true });
   const more = () => setDays((d) => Math.min(MAX_DAYS, d + 14));
+  // In calendar layout the calendar's own handlers take these keys.
+  const listNav = (fn: () => void) => () => {
+    if (opts.layout === 'calendar') return false;
+    fn();
+    return true;
+  };
+  useShortcuts({
+    'period-today': listNav(() => go(null)),
+    'period-prev': listNav(() => !isTodayStart && go(formatDate(addDays(startDate, -7)))),
+    'period-next': listNav(() => go(formatDate(addDays(startDate, 7)))),
+  });
 
   const groups = useMemo(() => {
     const out: TaskGroup[] = [];
@@ -402,6 +417,64 @@ function WeekStrip({
 
 // ── Project & Inbox ─────────────────────────────────────────────────────────
 
+async function promptAddSection(projectId: Id): Promise<void> {
+  const name = await promptDialog({ title: 'Add section', label: 'Section name', confirmLabel: 'Add' });
+  if (name && !sectionLimitReached(projectId)) run({ type: 'section_add', args: { projectId, name } });
+}
+
+const PROJECT_LAYOUTS = ['list', 'board', 'calendar', 'table'] as const;
+
+/** Project scope shortcuts (S, Shift+V, D/P/N, W, Ctrl+Alt+0). */
+function useProjectKeys(project: Project | null, viewKey: string, sortBy: SortBy): void {
+  const sort = (by: SortBy) => () => {
+    if (!project) return false;
+    // Pressing the same sort again goes back to manual order.
+    setViewOptions(viewKey, { sortBy: sortBy === by ? 'manual' : by });
+    return true;
+  };
+  useShortcuts({
+    'project-add-section': () => {
+      if (!project) return false;
+      void promptAddSection(project.id);
+      return true;
+    },
+    'project-cycle-layout': () => {
+      if (!project) return false;
+      const i = PROJECT_LAYOUTS.indexOf(project.viewStyle);
+      const viewStyle = PROJECT_LAYOUTS[(i + 1) % PROJECT_LAYOUTS.length]!;
+      run({ type: 'project_update', args: { id: project.id, viewStyle } }, { toast: false, undo: false });
+      showToast({ message: `Layout: ${viewStyle[0]!.toUpperCase()}${viewStyle.slice(1)}` });
+      return true;
+    },
+    'project-sort-date': sort('date'),
+    'project-sort-priority': sort('priority'),
+    'project-sort-name': sort('name'),
+    'project-menu': () => {
+      const btn = document.querySelector<HTMLElement>('#main [aria-label="Project actions"]');
+      if (!project || !btn) return false;
+      btn.click();
+      return true;
+    },
+    'project-collapse-all': () => {
+      if (!project) return false;
+      const s = state();
+      const open = activeTasks(s).filter((t) => t.projectId === project.id);
+      const parents = new Set(open.flatMap((t) => (t.parentId ? [t.parentId] : [])));
+      const withKids = open.filter((t) => parents.has(t.id));
+      if (!withKids.length) return true;
+      // Collapse all unless everything is already collapsed, then expand all.
+      const collapse = withKids.some((t) => !t.isCollapsed);
+      run(
+        withKids
+          .filter((t) => t.isCollapsed !== collapse)
+          .map((t) => ({ type: 'task_update' as const, args: { id: t.id, isCollapsed: collapse } })),
+        { toast: false, undo: false },
+      );
+      return true;
+    },
+  });
+}
+
 export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: boolean }) {
   const { state, synced } = useData();
   const project = id ? state.projects[id] : null;
@@ -415,6 +488,7 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
   );
   const [showArchived, setShowArchived] = useState(false);
   useTitle(inbox ? 'Inbox' : (project?.name ?? 'Project'));
+  useProjectKeys(project ?? null, viewKey, opts.sortBy);
 
   // A link to a section (#section-<id>) scrolls to it.
   useEffect(() => {
@@ -479,17 +553,15 @@ export function ProjectView({ id, inbox = false }: { id: Id | null; inbox?: bool
                   {
                     label: 'Add section',
                     icon: 'section',
-                    onSelect: async () => {
-                      const name = await promptDialog({
-                        title: 'Add section',
-                        label: 'Section name',
-                        confirmLabel: 'Add',
-                      });
-                      if (name && !sectionLimitReached(project.id))
-                        run({ type: 'section_add', args: { projectId: project.id, name } });
-                    },
+                    hint: shortcutText('project-add-section'),
+                    onSelect: () => void promptAddSection(project.id),
                   },
-                  { label: 'Print', icon: 'print', hint: 'Ctrl+P', onSelect: () => window.print() },
+                  {
+                    label: 'Print',
+                    icon: 'print',
+                    hint: shortcutText('print'),
+                    onSelect: () => window.print(),
+                  },
                   'separator',
                   ...projectMenuItems(project, { onCurrent: true }),
                 ]}

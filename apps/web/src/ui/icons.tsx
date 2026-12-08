@@ -20,6 +20,7 @@ const paths = {
   chevronLeft: 'M14 7l-5 5 5 5',
   dots: 'M6 12h.01M12 12h.01M18 12h.01',
   close: 'M6 6l12 12M18 6L6 18',
+  keyboard: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10',
   calendar: 'M5 6h14v13H5zM5 10h14M9 4v4M15 4v4',
   flag: 'M6 20V5M6 5h10l-2 4 2 4H6',
   repeat: 'M17 4l3 3-3 3M20 7H8a4 4 0 0 0-4 4M7 20l-3-3 3-3M4 17h12a4 4 0 0 0 4-4',
