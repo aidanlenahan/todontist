@@ -240,4 +240,22 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX notifications_owner_fire ON notifications(owner_id, fire_at);
   CREATE INDEX notifications_pending ON notifications(sent_at) WHERE sent_at IS NULL;
   `,
+  /* 3: full-text search over tasks (used for completed and archived tasks) */ `
+  CREATE VIRTUAL TABLE tasks_fts USING fts5(
+    content, description,
+    content='tasks', content_rowid='rowid',
+    tokenize='unicode61 remove_diacritics 2'
+  );
+  CREATE TRIGGER tasks_fts_ai AFTER INSERT ON tasks BEGIN
+    INSERT INTO tasks_fts(rowid, content, description) VALUES (new.rowid, new.content, new.description);
+  END;
+  CREATE TRIGGER tasks_fts_ad AFTER DELETE ON tasks BEGIN
+    INSERT INTO tasks_fts(tasks_fts, rowid, content, description) VALUES ('delete', old.rowid, old.content, old.description);
+  END;
+  CREATE TRIGGER tasks_fts_au AFTER UPDATE OF content, description ON tasks BEGIN
+    INSERT INTO tasks_fts(tasks_fts, rowid, content, description) VALUES ('delete', old.rowid, old.content, old.description);
+    INSERT INTO tasks_fts(rowid, content, description) VALUES (new.rowid, new.content, new.description);
+  END;
+  INSERT INTO tasks_fts(tasks_fts) VALUES ('rebuild');
+  `,
 ];

@@ -255,9 +255,11 @@ Done 2026-12-07. Code: `apps/server/src/notify/` (`plan.ts` pure scheduling, `se
 
 ## Phase 10 — Search & command palette
 
-- [ ] Search (`/`, `F`, `Ctrl+F`): SQLite FTS5 on server for completed/archived + client-side index (MiniSearch) for active data offline; result groups: Tasks, Descriptions, Projects, Sections, Comments, Labels, Filters; recent searches (5); "search completed tasks"
-- [ ] Command palette (`Ctrl+K`): jump to any view/project/label/filter, run actions (new project, toggle theme, open settings, sync now), fuzzy match
-- [ ] Search query can also accept filter syntax (improvement)
+Done 2026-12-08. Code: `apps/web/src/search/` (`match.ts` ranking/fuzzy/recents, `search.ts`), `views/SearchView.tsx`, `shell/SearchBox.tsx`, `palette/CommandPalette.tsx`, server `routes/search.ts` + FTS5 migration 3.
+
+- [x] Search (`/`, `F`, `Ctrl+F`): word-prefix ranked search on the device (accents ignored) over tasks, descriptions, comments, projects, sections, labels, filters; search box dropdown with instant results and arrow keys; recent searches (5); completed tasks and archived projects from the server (SQLite FTS5, kept current by triggers). No extra dependency needed instead of MiniSearch.
+- [x] Command palette (`Ctrl+K`, also in the settings menu for phones): views, projects (archived too), labels, filters and actions (add task/project/label/filter, templates, notification settings, sidebar, theme, sync now, print, search for…); fuzzy match with highlighting; recently used first
+- [x] Queries that look like filter syntax (`#Work & p1`, `today | overdue`, `@waiting`) also show the filter's results
 
 ## Phase 11 — Keyboard shortcuts
 

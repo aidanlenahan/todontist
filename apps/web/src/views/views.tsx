@@ -33,7 +33,7 @@ import { plainText } from '../markdown.js';
 import { Link, navigate } from '../router.js';
 import { addProject, projectMenuItems } from '../shell/project-menu.js';
 import { useDrag } from '../dnd.js';
-import { TaskList, type TaskGroup } from '../tasks/TaskList.js';
+import type { TaskGroup } from '../tasks/TaskList.js';
 import { openTaskPopover } from '../tasks/TaskMenu.js';
 import { sectionBuckets, type Bucket } from './arrange.js';
 import { DisplayMenu } from './DisplayMenu.js';
@@ -1041,133 +1041,7 @@ export function ActivityView() {
 
 // ── Search ──────────────────────────────────────────────────────────────────
 
-export function SearchView({ q }: { q: string }) {
-  const { state } = useData();
-  useTitle(q ? `Search: ${q}` : 'Search');
-  const needle = q.trim().toLowerCase();
-  const results = useMemo(() => {
-    if (!needle) return null;
-    const has = (s: string) => s.toLowerCase().includes(needle);
-    const active = activeTasks(state);
-    return {
-      tasks: active.filter((t) => has(t.content)),
-      descriptions: active.filter((t) => !has(t.content) && has(t.description)),
-      projects: Object.values(state.projects).filter((p) => !p.isInbox && has(p.name)),
-      sections: Object.values(state.sections).filter((s) => !s.isArchived && has(s.name)),
-      labels: Object.values(state.labels).filter((l) => has(l.name)),
-      filters: Object.values(state.filters).filter((f) => has(f.name)),
-      comments: Object.values(state.comments).filter(
-        (c) => c.taskId && state.tasks[c.taskId] && has(c.content),
-      ),
-    };
-  }, [needle, state]);
-
-  return (
-    <>
-      <ViewHeader title={q ? `Results for “${q}”` : 'Search'} />
-      {!results && (
-        <EmptyState art="search" title="Search your tasks">
-          Type in the search box above.
-        </EmptyState>
-      )}
-      {results && (
-        <>
-          {results.tasks.length > 0 && (
-            <TaskList
-              listId="search:tasks"
-              groups={[{ key: 't', title: 'Tasks', tasks: flatNodes(results.tasks) }]}
-              options={{ showProject: true }}
-            />
-          )}
-          {results.descriptions.length > 0 && (
-            <TaskList
-              listId="search:desc"
-              groups={[{ key: 'd', title: 'In descriptions', tasks: flatNodes(results.descriptions) }]}
-              options={{ showProject: true }}
-            />
-          )}
-          {results.comments.length > 0 && (
-            <ResultList title="Comments">
-              {results.comments.map((c) => (
-                <li key={c.id}>
-                  <Link to={{ name: 'task', id: c.taskId! }} className="fl-item">
-                    <Icon name="comment" />
-                    <span className="nav-label">{plainText(c.content)}</span>
-                    <span className="muted small">{plainText(state.tasks[c.taskId!]?.content ?? '')}</span>
-                  </Link>
-                </li>
-              ))}
-            </ResultList>
-          )}
-          {results.projects.length > 0 && (
-            <ResultList title="Projects">
-              {results.projects.map((p) => (
-                <li key={p.id}>
-                  <Link to={{ name: 'project', id: p.id }} className="fl-item">
-                    <span className="dot" style={{ background: colorHex(p.color) }} />
-                    <span className="nav-label">{p.name}</span>
-                    {p.isArchived && <span className="muted small">archived</span>}
-                  </Link>
-                </li>
-              ))}
-            </ResultList>
-          )}
-          {results.sections.length > 0 && (
-            <ResultList title="Sections">
-              {results.sections.map((s) => (
-                <li key={s.id}>
-                  <Link to={{ name: 'project', id: s.projectId }} className="fl-item">
-                    <Icon name="section" />
-                    <span className="nav-label">{s.name}</span>
-                    <span className="muted small">{state.projects[s.projectId]?.name}</span>
-                  </Link>
-                </li>
-              ))}
-            </ResultList>
-          )}
-          {results.labels.length > 0 && (
-            <ResultList title="Labels">
-              {results.labels.map((l) => (
-                <li key={l.id}>
-                  <Link to={{ name: 'label', label: l.name }} className="fl-item">
-                    <Icon name="label" style={{ color: colorHex(l.color) }} />
-                    <span className="nav-label">{l.name}</span>
-                  </Link>
-                </li>
-              ))}
-            </ResultList>
-          )}
-          {results.filters.length > 0 && (
-            <ResultList title="Filters">
-              {results.filters.map((f) => (
-                <li key={f.id}>
-                  <Link to={{ name: 'filter', id: f.id }} className="fl-item">
-                    <Icon name="filter" style={{ color: colorHex(f.color) }} />
-                    <span className="nav-label">{f.name}</span>
-                  </Link>
-                </li>
-              ))}
-            </ResultList>
-          )}
-          {Object.values(results).every((r) => r.length === 0) && (
-            <EmptyState art="search" title="No results" />
-          )}
-        </>
-      )}
-    </>
-  );
-}
-
-function ResultList({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="task-group">
-      <header className="group-head">
-        <h2>{title}</h2>
-      </header>
-      <ul className="fl-list">{children}</ul>
-    </section>
-  );
-}
+export { SearchView } from './SearchView.js';
 
 // ── Not found ───────────────────────────────────────────────────────────────
 

@@ -10,6 +10,7 @@ import { ensureOwner, openDatabase, type DB } from './db/database.js';
 import { createChannels, type Channels } from './notify/channels.js';
 import { Notifier } from './notify/service.js';
 import { notifyRoutes } from './routes/notify.js';
+import { searchRoutes } from './routes/search.js';
 import { ChangeHub, syncRoutes } from './routes/sync.js';
 import { uploadRoutes } from './routes/uploads.js';
 import { SyncEngine, type SyncEngineOptions } from './sync/engine.js';
@@ -79,6 +80,7 @@ export function createApp(config: Config, opts: AppOptions = {}) {
   api.route('/', syncRoutes(db, engine, hub));
   api.route('/', uploadRoutes(db, ownerId, config.DATA_DIR));
   api.route('/', notifyRoutes(notifier));
+  api.route('/', searchRoutes(db, ownerId));
   api.all('*', (c) => c.json({ error: 'not_found' }, 404));
   app.route('/api/v1', api);
 

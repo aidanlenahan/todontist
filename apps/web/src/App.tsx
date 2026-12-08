@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { client, signInAgain, startClient, useData } from './data.js';
 import { DndRoot } from './dnd.js';
+import { openPalette } from './palette/CommandPalette.js';
 import { combo, installKeyboard, isTyping, useKeys } from './keyboard.js';
 import { backgroundRoute, Link, navigate, useRoute, type Route } from './router.js';
 import { Sidebar } from './shell/Sidebar.js';
@@ -216,6 +217,17 @@ function useShellKeys() {
     if (k === 'ctrl+2') return go({ name: 'today' });
     if (k === 'ctrl+3') return go({ name: 'upcoming', date: null });
     if (k === 'ctrl+4') return go({ name: 'filters-labels' });
+    if (k === 'ctrl+k') {
+      openPalette();
+      return true;
+    }
+    if (k === 'ctrl+f') {
+      const box = document.getElementById('global-search') as HTMLInputElement | null;
+      if (!box) return false;
+      box.focus();
+      box.select();
+      return true;
+    }
     if (isTyping(e)) return false;
     if (k === 'm') {
       toggleSidebar();

@@ -1,6 +1,5 @@
 /** Top bar: sidebar toggle, search, quick add, notifications, settings, sync status. */
 import type { SettingsPatch } from '@todontist/sync';
-import { useEffect, useRef, useState } from 'react';
 import { run } from '../actions.js';
 import { client, useData } from '../data.js';
 import {
@@ -12,12 +11,14 @@ import {
   useNotificationPolling,
   useNotifications,
 } from '../notify.js';
-import { navigate, openTask, useRoute } from '../router.js';
+import { navigate, openTask } from '../router.js';
 import { ACCENTS, formatTheme, parseTheme, type Theme } from '../theme.js';
 import { Icon } from '../ui/icons.js';
 import { Popover, useAnchor } from '../ui/popover.js';
 import { showToast } from '../ui/toast.js';
 import { openNotificationSettings } from './NotificationSettings.js';
+import { SearchBox } from './SearchBox.js';
+import { openPalette } from '../palette/CommandPalette.js';
 import { openQuickAdd, toggleSidebar, useUi } from '../ui-state.js';
 
 export function TopBar() {
@@ -50,45 +51,6 @@ export function TopBar() {
         <SettingsMenu />
       </div>
     </header>
-  );
-}
-
-function SearchBox() {
-  const { route } = useRoute();
-  const [q, setQ] = useState(route.name === 'search' ? route.q : '');
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (route.name === 'search') setQ(route.q);
-  }, [route]);
-  return (
-    <form
-      className="searchbox"
-      role="search"
-      onSubmit={(e) => {
-        e.preventDefault();
-        navigate({ name: 'search', q: q.trim() });
-      }}
-    >
-      <Icon name="search" size={16} />
-      <input
-        ref={ref}
-        id="global-search"
-        type="search"
-        placeholder="Search"
-        aria-label="Search tasks"
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value);
-          if (route.name === 'search') navigate({ name: 'search', q: e.target.value }, { replace: true });
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            setQ('');
-            ref.current?.blur();
-          }
-        }}
-      />
-    </form>
   );
 }
 
@@ -345,6 +307,16 @@ function SettingsMenu() {
             }}
           >
             <Icon name="bell" size={16} /> Notifications…
+          </button>
+          <button
+            type="button"
+            className="menu-item"
+            onClick={() => {
+              menu.close();
+              openPalette();
+            }}
+          >
+            <Icon name="search" size={16} /> Command palette <kbd className="menu-kbd">Ctrl K</kbd>
           </button>
           <label className="check-row">
             <input
