@@ -1,4 +1,7 @@
 import {
+  renameInFilter,
+  type Filter,
+  type NamedKind,
   keyAfter,
   keyBetween,
   LIMITS,
@@ -200,4 +203,18 @@ export function completionTime(now: string, requested: string | undefined): stri
   const t = Date.parse(requested);
   if (Number.isNaN(t) || t > Date.parse(now) + 24 * 3600_000) return now;
   return new Date(t).toISOString();
+}
+
+/**
+ * Keeps saved filters working when a project, section or label is renamed: `#Old` becomes `#New`.
+ * Skipped while another one still has the old name (the query matches that one too).
+ */
+export function renameInFilters(store: Store, kind: NamedKind, from: string, to: string): void {
+  if (from.toLowerCase() === to.toLowerCase()) return;
+  const table = kind === 'project' ? 'projects' : kind === 'section' ? 'sections' : 'labels';
+  if (store.count(table, 'name = ? COLLATE NOCASE', from) > 1) return;
+  for (const f of store.where<Filter>('filters', '1 = 1')) {
+    const query = renameInFilter(f.query, kind, from, to);
+    if (query !== f.query) store.update('filters', f.id, { query });
+  }
 }

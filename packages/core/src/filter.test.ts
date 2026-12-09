@@ -3,6 +3,7 @@ import type { DateContext } from './dates/context.js';
 import {
   compileFilter,
   FilterSyntaxError,
+  renameInFilter,
   runFilter,
   type FilterableTask,
   type FilterLookup,
@@ -215,5 +216,28 @@ describe('filter errors', () => {
     expect(error('search:')?.[0]).toMatch(/needs some words/);
     expect(error('#')?.[0]).toBe('A name is missing');
     expect(error('today\\')?.[0]).toMatch(/escape/);
+  });
+});
+
+describe('renameInFilter', () => {
+  it.each([
+    ['#Work & p1', 'project', 'Work', 'Office', '#Office & p1'],
+    ['##work | today', 'project', 'Work', 'Office', '##Office | today'],
+    ['#Wo* & p1', 'project', 'Work', 'Office', '#Wo* & p1'],
+    ['#Workshop', 'project', 'Work', 'Office', '#Workshop'],
+    ['(#Work, #Home) & !%waiting', 'label', 'waiting', 'blocked', '(#Work, #Home) & !%blocked'],
+    ['@waiting | %waiting', 'label', 'waiting', 'later', '@later | %later'],
+    ['/Routines & #Home', 'section', 'Routines', 'Habits', '/Habits & #Home'],
+    ['#Home', 'project', 'Home', 'R&D (lab)', '#R\\&D \\(lab\\)'],
+    ['#My Projects & p2', 'project', 'My Projects', 'Side', '#Side & p2'],
+    ['%home & (', 'label', 'home', 'house', '%house & ('],
+    ['#Home \\', 'project', 'Home', 'House', '#Home \\'],
+  ] as const)('%s', (query, kind, from, to, expected) => {
+    expect(renameInFilter(query, kind, from, to)).toBe(expected);
+  });
+
+  it('still parses and matches after a rename with special characters', () => {
+    const q = renameInFilter('#Home', 'project', 'Home', 'R&D (lab)');
+    expect(() => compileFilter(q, ctx)).not.toThrow();
   });
 });

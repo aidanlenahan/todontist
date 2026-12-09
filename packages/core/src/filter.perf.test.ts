@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { compileFilter, runFilter, type FilterableTask, type FilterLookup } from './filter.js';
 
 const BUDGET_MS = process.env.CI ? 150 : 50;
+// Timing budgets need a quiet machine: they run on CI, and locally with PERF=1.
+const RUN = !!process.env.CI || !!process.env.PERF;
 
 function makeTasks(n: number): { tasks: FilterableTask[]; lookup: FilterLookup } {
   const projects = new Map<string, { name: string; parentId: string | null }>();
@@ -59,22 +61,21 @@ const QUERIES = [
   'due before: +14 days & due after: -7 days, @quick, deadline before: next month',
 ];
 
-describe('filter speed with 10,000 tasks', () => {
-  const { tasks, lookup } = makeTasks(10_000);
+describe.runIf(RUN)('filter speed with 10,000 tasks', () => {
+  const { tasks, lookup } = makeTasks(RUN ? 10_000 : 0);
   for (const q of QUERIES) {
     it(`"${q}" answers in under ${BUDGET_MS} ms`, () => {
       const compiled = compileFilter(q, ctx);
       runFilter(compiled, tasks, lookup); // warm up
       const runs: number[] = [];
-      for (let r = 0; r < 5; r++) {
+      for (let r = 0; r < 9; r++) {
         const t0 = performance.now();
         compileFilter(q, ctx);
         runFilter(compiled, tasks, lookup);
         runs.push(performance.now() - t0);
       }
       runs.sort((a, b) => a - b);
-      const median = runs[2]!;
-      expect(median).toBeLessThan(BUDGET_MS);
+      expect(runs[4]!).toBeLessThan(BUDGET_MS); // median
     });
   }
 });

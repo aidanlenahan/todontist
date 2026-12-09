@@ -3,7 +3,7 @@ import type { Store } from '../../db/store.js';
 import type { CommandContext } from '../context.js';
 import { diff } from '../context.js';
 import { SyncError } from '../errors.js';
-import { deleteTasks } from './common.js';
+import { deleteTasks, renameInFilters } from './common.js';
 import { copyTree } from './tasks.js';
 import type { Handlers } from './types.js';
 
@@ -125,6 +125,8 @@ export const projectHandlers: Handlers<ProjectCommands> = {
     const { id, ...patch } = a;
     const before = ctx.store.require<Project>('projects', id);
     if (before.isInbox && patch.name !== undefined && patch.name !== before.name) notInbox(before, 'renamed');
+    if (patch.name !== undefined && patch.name !== before.name)
+      renameInFilters(ctx.store, 'project', before.name, patch.name);
     ctx.store.update('projects', id, patch);
     const changes = diff(before as unknown as Record<string, unknown>, patch, ['name']);
     if (changes) {

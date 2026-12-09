@@ -118,6 +118,38 @@ function lex(query: string): Tok[] {
 // Parser
 
 /** Compiles a query. Throws FilterSyntaxError with a position for the editor. */
+export type NamedKind = 'project' | 'section' | 'label';
+
+const PREFIXES: Record<NamedKind, string[]> = { project: ['##', '#'], section: ['/'], label: ['%', '@'] };
+
+/**
+ * A saved query with every exact reference to a renamed project, section or label updated
+ * (`#Work` → `#Office`, `##Work`, `%home` …). Wildcards (`#Wo*`) and everything else are left as
+ * written. A query that can't even be split into terms is returned unchanged.
+ */
+export function renameInFilter(query: string, kind: NamedKind, from: string, to: string): string {
+  let toks: Tok[];
+  try {
+    toks = lex(query);
+  } catch {
+    return query;
+  }
+  const old = from.trim().toLowerCase();
+  const escaped = to.trim().replace(/[\\|&!(),*]/g, (ch) => `\\${ch}`);
+  let out = '';
+  let last = 0;
+  for (const t of toks) {
+    if (t.type !== 'term') continue;
+    const prefix = PREFIXES[kind].find((p) => t.text.startsWith(p));
+    if (!prefix) continue;
+    const name = t.text.slice(prefix.length);
+    if (name.includes('*') || name.replaceAll(LITERAL_STAR, '*').trim().toLowerCase() !== old) continue;
+    out += query.slice(last, t.pos) + prefix + escaped;
+    last = t.end;
+  }
+  return last === 0 ? query : out + query.slice(last);
+}
+
 export function compileFilter(query: string, ctx: DateContext): CompiledFilter {
   const x = resolveContext(ctx);
   const now: LocalDateTime = { date: x.today, time: x.nowTime };

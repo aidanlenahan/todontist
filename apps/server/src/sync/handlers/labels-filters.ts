@@ -1,6 +1,7 @@
 import { keyAfter, ulid, type Filter, type Label, type Task } from '@todontist/core';
 import type { Store } from '../../db/store.js';
 import { SyncError } from '../errors.js';
+import { renameInFilters } from './common.js';
 import type { Handlers } from './types.js';
 
 type Commands =
@@ -48,6 +49,7 @@ export const labelFilterHandlers: Handlers<Commands> = {
     const before = ctx.store.require<Label>('labels', id);
     if (patch.name !== undefined && patch.name !== before.name) {
       assertUniqueLabel(ctx.store, patch.name, id);
+      renameInFilters(ctx.store, 'label', before.name, patch.name);
       const oldLower = before.name.toLowerCase();
       for (const t of tasksWithLabel(ctx.store, before.name, false)) {
         ctx.store.update('tasks', t.id, {

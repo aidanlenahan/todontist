@@ -10,7 +10,9 @@ import {
   keyAfter,
   keyBetween,
   nextDue,
+  renameInFilter,
   ulid,
+  type NamedKind,
   type Due,
   type Id,
   type Label,
@@ -20,6 +22,18 @@ import {
 } from '@todontist/core';
 import { applySettingsPatch, type CommandArgs, type CommandType } from '@todontist/sync';
 import type { DataState, Row, TableName } from './state.js';
+
+/** Same as the server: saved filters follow a rename unless another one keeps the old name. */
+function renameFilters(d: Draft, kind: NamedKind, from: string, to: string): void {
+  if (from.toLowerCase() === to.toLowerCase()) return;
+  const table = kind === 'project' ? 'projects' : kind === 'section' ? 'sections' : 'labels';
+  const lower = from.toLowerCase();
+  if (d.all(table).filter((x) => !x.deletedAt && x.name.toLowerCase() === lower).length > 1) return;
+  for (const f of d.all('filters')) {
+    const query = renameInFilter(f.query, kind, from, to);
+    if (query !== f.query) d.patch('filters', f.id, { query });
+  }
+}
 
 /** A command before it gets a uuid. `tempId` names the object an *_add command creates. */
 export type NewCommand = {
@@ -324,6 +338,8 @@ const handlers: Handlers = {
     d.put('projects', project);
   },
   project_update(d, a) {
+    const before = d.get('projects', a.id);
+    if (before && a.name && a.name !== before.name) renameFilters(d, 'project', before.name, a.name);
     d.patch('projects', a.id, fields(a) as Partial<Project>);
   },
   project_move(d, a) {
@@ -375,6 +391,8 @@ const handlers: Handlers = {
     d.put('sections', section);
   },
   section_update(d, a) {
+    const before = d.get('sections', a.id);
+    if (before && a.name && a.name !== before.name) renameFilters(d, 'section', before.name, a.name);
     d.patch('sections', a.id, fields(a) as Partial<Section>);
   },
   section_move(d, a) {
@@ -423,6 +441,7 @@ const handlers: Handlers = {
     const label = d.get('labels', a.id);
     if (!label) return;
     if (a.name && a.name !== label.name) {
+      renameFilters(d, 'label', label.name, a.name);
       const old = label.name.toLowerCase();
       for (const t of d.all('tasks')) {
         if (t.labels.some((l) => l.toLowerCase() === old)) {

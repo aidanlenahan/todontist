@@ -191,6 +191,25 @@ describe('labels and filters', () => {
     expect(JSON.parse(task(done).labels as string)).toEqual(['new "name"']);
   });
 
+  it('saved filters follow renames', () => {
+    const { ok, full } = setup();
+    const work = ok('project_add', { name: 'Work' });
+    const sec = ok('section_add', { name: 'Routines', projectId: work });
+    const lab = ok('label_add', { name: 'waiting' });
+    const f = ok('filter_add', { name: 'F', query: '#Work & /Routines & !%waiting | #Wo*' });
+    ok('project_update', { id: work, name: 'Office' });
+    ok('section_update', { id: sec, name: 'Habits' });
+    ok('label_update', { id: lab, name: 'blocked' });
+    expect(full().filters!.find((x) => x.id === f)!.query).toBe('#Office & /Habits & !%blocked | #Wo*');
+
+    // Another project still called "Home": the query keeps matching that one.
+    const h1 = ok('project_add', { name: 'Home' });
+    ok('project_add', { name: 'Home' });
+    const g = ok('filter_add', { name: 'G', query: '#Home' });
+    ok('project_update', { id: h1, name: 'House' });
+    expect(full().filters!.find((x) => x.id === g)!.query).toBe('#Home');
+  });
+
   it('stores filters', () => {
     const { ok, full } = setup();
     const f = ok('filter_add', { name: 'Routines', query: '/routines*' });

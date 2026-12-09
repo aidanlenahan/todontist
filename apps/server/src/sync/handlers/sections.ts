@@ -3,7 +3,7 @@ import type { Store } from '../../db/store.js';
 import type { CommandContext } from '../context.js';
 import { diff } from '../context.js';
 import { SyncError } from '../errors.js';
-import { activeProject, assertTaskRoom, completeTree, deleteTasks } from './common.js';
+import { activeProject, assertTaskRoom, completeTree, deleteTasks, renameInFilters } from './common.js';
 import { copyTree } from './tasks.js';
 import type { Handlers } from './types.js';
 
@@ -63,6 +63,8 @@ export const sectionHandlers: Handlers<SectionCommands> = {
   section_update(ctx, a) {
     const { id, ...patch } = a;
     const before = ctx.store.require<Section>('sections', id);
+    if (patch.name !== undefined && patch.name !== before.name)
+      renameInFilters(ctx.store, 'section', before.name, patch.name);
     const after = ctx.store.update<Section>('sections', id, patch);
     const changes = diff(before as unknown as Record<string, unknown>, patch, ['name']);
     if (changes) log(ctx, after, 'updated', changes);
