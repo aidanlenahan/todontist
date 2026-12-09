@@ -51,6 +51,8 @@ const scalarShape = {
   daysOff: z.array(weekday).default([6, 7]),
   vacationMode: z.boolean().default(false),
   completionSound: z.boolean().default(true),
+  /** Show the Today count (overdue included) on the installed app's icon. */
+  appBadge: z.boolean().default(true),
   /** Un-complete a recurring task's sub-tasks each time it advances to its next date. */
   resetSubtasksOnRecur: z.boolean().default(true),
 };

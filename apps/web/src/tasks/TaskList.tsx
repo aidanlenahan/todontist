@@ -30,6 +30,7 @@ import {
   toggleCollapsed,
 } from '../actions.js';
 import { client, useData, useNow } from '../data.js';
+import { useSwipe } from './swipe.js';
 import {
   INDENT_PX,
   registerList,
@@ -687,6 +688,19 @@ function TaskRowItem({
   });
   const counts = taskCounts(s);
   const isOcc = !!row.occurrence;
+  const rowRef = useRef<HTMLDivElement>(null);
+  const swipe = useRef<{ complete: () => void }>({ complete: () => {} });
+  useSwipe(
+    rowRef,
+    {
+      onRight: () => swipe.current.complete(),
+      onLeft: (el) => {
+        focusTask(t.id);
+        openTaskPopover('schedule', el, [t.id]);
+      },
+    },
+    !isOcc && !t.checked && sel.editing !== t.id,
+  );
   const focused = !isOcc && sel.focused === t.id;
   const selected = !isOcc && sel.selected.has(t.id);
 
@@ -729,6 +743,11 @@ function TaskRowItem({
       setTimeout(() => completeTasks([t.id]), 320);
     } else completeTasks(ids, { forever });
   };
+  swipe.current.complete = () => {
+    if (isUncompletable(t.content)) return;
+    setCompleting(true);
+    setTimeout(() => completeTasks([t.id]), 320);
+  };
 
   const classes = [
     'task-row',
@@ -754,6 +773,7 @@ function TaskRowItem({
       <div
         {...sortable.attributes}
         {...sortable.listeners}
+        ref={rowRef}
         role="presentation"
         tabIndex={-1}
         className={classes}

@@ -18,6 +18,8 @@ export function QuickAddModal() {
     <Modal label="Quick add" onClose={closeQuickAdd} className="quick-add-modal">
       <TaskEditor
         defaults={quickAdd.defaults}
+        initialText={quickAdd.defaults?.text}
+        initialDescription={quickAdd.defaults?.description}
         placeholder="e.g. Water the plants every sat 9am #Home p2"
         footerStart={<Place defaults={quickAdd.defaults} />}
         onCancel={closeQuickAdd}

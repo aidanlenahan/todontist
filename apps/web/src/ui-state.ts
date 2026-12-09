@@ -19,6 +19,9 @@ export interface QuickAddDefaults {
   dueTime?: string;
   /** Duration in minutes when the text names none (calendar slots). */
   duration?: number;
+  /** Starting text and description (shared from another app). */
+  text?: string;
+  description?: string;
 }
 
 const MOBILE = '(max-width: 767px)';

@@ -2,6 +2,7 @@
  * Command palette (Ctrl+K): fuzzy-jump to any view, project, label or filter, or run an action.
  * With no query it shows recently used commands first.
  */
+import { installState, promptInstall } from '../install.js';
 import { useMemo, useRef, useState } from 'react';
 import { byOrder, sortedLabels } from '@todontist/client';
 import { run } from '../actions.js';
@@ -269,6 +270,22 @@ export function useCommands(): Command[] {
             () => showToast({ message: 'Couldn’t sync. Are you online?', tone: 'error' }),
           ),
       },
+      ...(installState() === 'installed'
+        ? []
+        : [
+            {
+              id: 'do:install',
+              group: 'Actions' as const,
+              label: 'Install app',
+              icon: 'plus' as const,
+              keywords: 'pwa home screen desktop',
+              run: () => {
+                const st = installState();
+                if (st === 'prompt') void promptInstall();
+                else openSettings('general');
+              },
+            },
+          ]),
       {
         id: 'do:print',
         group: 'Actions',

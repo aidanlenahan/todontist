@@ -2,6 +2,7 @@
  * Sidebar: views, favorites, project tree (drag to reorder and nest, collapse, counts, archived toggle).
  * Projects are also drop targets for tasks (drop = move to that project).
  */
+import { useAppBadge } from '../install.js';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -53,6 +54,7 @@ export function Sidebar() {
   const { route, background } = useRoute();
   const current: Route = route.name === 'task' && background ? backgroundRoute(background) : route;
   const counts = sidebarCounts(s, now);
+  useAppBadge(counts.today, s.settings.appBadge);
   const tree = projectTree(s);
   const showCounts = s.settings.sidebar.showTaskCounts;
   const hidden = new Set(s.settings.sidebar.hiddenViews);

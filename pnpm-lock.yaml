@@ -111,6 +111,15 @@ importers:
       react-dom:
         specifier: ^19.0.0
         version: 19.3.1(react@19.3.1)
+      workbox-cacheable-response:
+        specifier: ^7.3.0
+        version: 7.4.1
+      workbox-expiration:
+        specifier: ^7.3.0
+        version: 7.4.1
+      workbox-strategies:
+        specifier: ^7.3.0
+        version: 7.4.1
     devDependencies:
       '@todontist/client':
         specifier: workspace:*

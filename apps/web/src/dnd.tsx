@@ -21,11 +21,18 @@ import {
   type DragOverEvent,
   type DragStartEvent,
   type KeyboardSensorOptions,
+  type PointerSensorOptions,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
-import { useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import {
+  useSyncExternalStore,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 import type { Id } from '@todontist/core';
+import { toggleSelect } from './selection.js';
 
 export const INDENT_PX = 28;
 
@@ -197,6 +204,21 @@ export function useProjection(listId: string): { activeId: string; projection: P
 // ── Sensors & context ─────────────────────────────────────────────────────
 
 /** Keyboard dragging starts with Shift+Space (plain Space keeps its usual meaning). */
+/** Mouse and pen only: on touch screens the TouchSensor (press and hold) drags, so swipes and
+ * scrolling never start a drag by accident. */
+class MouseSensor extends PointerSensor {
+  static override activators = [
+    {
+      eventName: 'onPointerDown' as const,
+      handler: ({ nativeEvent: e }: ReactPointerEvent, { onActivation }: PointerSensorOptions) => {
+        if (e.pointerType === 'touch' || !e.isPrimary || e.button !== 0) return false;
+        onActivation?.({ event: e });
+        return true;
+      },
+    },
+  ];
+}
+
 class ShiftSpaceSensor extends KeyboardSensor {
   static override activators = [
     {
@@ -262,7 +284,7 @@ const announcements: Announcements = {
 
 export function DndRoot({ children }: { children: ReactNode }) {
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
     useSensor(ShiftSpaceSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
@@ -289,6 +311,17 @@ export function DndRoot({ children }: { children: ReactNode }) {
     const over = e.over;
     const offsetX = e.delta.x;
     reset();
+    // Press and hold on a touch screen without moving: select the task instead (multi-select).
+    if (
+      data?.kind === 'task' &&
+      typeof TouchEvent !== 'undefined' &&
+      e.activatorEvent instanceof TouchEvent &&
+      Math.hypot(e.delta.x, e.delta.y) < 8
+    ) {
+      navigator.vibrate?.(15);
+      toggleSelect(String(e.active.id));
+      return;
+    }
     if (!data || !over) return;
     const h = lists.get(data.listId);
     if (!h) return;

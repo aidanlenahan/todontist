@@ -18,7 +18,8 @@ const emit = () => listeners.forEach((l) => l());
 export function showToast(t: Omit<Toast, 'id' | 'timeout'> & { timeout?: number }): number {
   const toast: Toast = { timeout: t.action ? 8000 : 4000, ...t, id: nextId++ };
   // Keep at most three; a new undo toast replaces older undo toasts.
-  toasts = [...toasts.filter((x) => !(toast.action && x.action)).slice(-2), toast];
+  const undo = (x: Toast) => x.action?.label === 'Undo';
+  toasts = [...toasts.filter((x) => !(undo(toast) && undo(x))).slice(-2), toast];
   emit();
   return toast.id;
 }

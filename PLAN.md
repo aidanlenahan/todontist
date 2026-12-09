@@ -289,14 +289,14 @@ Done 2026-12-08. Code: `apps/web/src/settings/` (`Settings.tsx`, `admin-api.ts`,
 - [x] Goal-reached celebration (confetti + toast, once per day/week, respects reduced motion)
 - [x] Reopening a task or undoing a repeat completion un-counts it; Undo puts a reopened task back in its old place
 
-## Phase 14 — PWA specifics
+## Phase 14 — PWA specifics ✅
 
-- [ ] Manifest: name, icons (maskable), theme colors, `display: standalone`, shortcuts (Quick add, Today, Upcoming), `share_target` (share text/URL from phone → new task)
-- [ ] Service worker: [x] precache shell + navigation fallback (Phase 3), [ ] runtime cache for attachments, [ ] update prompt ("New version — reload")
-- [ ] Install prompts / instructions (Android, iOS, desktop Chrome/Edge)
-- [ ] Mobile UX: swipe right = complete, swipe left = schedule, long-press = multi-select, pull-to-refresh, bottom-sheet task detail, FAB quick add, safe-area insets
-- [ ] App badge (Badging API) with today/overdue count
-- [ ] Desktop: installed PWA window; global quick-add hotkey isn't possible from a PWA → optional tiny Tauri/Electron wrapper later
+- [x] Manifest: name, icons (maskable), theme colors, `display: standalone`, shortcuts (Quick add → `/app/add`, Today, Upcoming), `share_target` (GET `/app/share`; title becomes the task, links go in the description)
+- [x] Service worker: precache shell + navigation fallback, cache-first runtime cache for attachments (200 files / 60 days), update prompt ("A new version is ready · Reload"; checks on focus and hourly)
+- [x] Install: our own Install button where `beforeinstallprompt` exists (Settings › General and the palette), instructions for iOS and other browsers
+- [x] Mobile UX: swipe right = complete, swipe left = schedule, long-press = select (then taps add to the selection), pull-to-sync, bottom-sheet task detail (drag the handle down to close), FAB hidden while selecting, safe-area insets
+- [x] App badge (Badging API) with the Today count, overdue included (setting, on by default)
+- [ ] Desktop: global quick-add hotkey isn't possible from a PWA → optional tiny Tauri/Electron wrapper later
 
 ## Phase 15 — Integrations
 

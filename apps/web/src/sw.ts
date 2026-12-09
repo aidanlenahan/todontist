@@ -6,6 +6,9 @@
 import { clientsClaim } from 'workbox-core';
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
+import { CacheFirst } from 'workbox-strategies';
+import { ExpirationPlugin } from 'workbox-expiration';
+import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { flushQueue, HttpTransport } from '@todontist/client';
 import { DexiePersistence } from '@todontist/client/dexie';
 
@@ -17,7 +20,11 @@ interface SyncEvent extends ExtendableEvent {
   readonly tag: string;
 }
 
-self.skipWaiting();
+// A new version waits until the page says so ("New version — Reload"), so it never swaps code
+// under someone mid-edit. Pages that predate the prompt are told to reload anyway.
+self.addEventListener('message', (event) => {
+  if ((event.data as { type?: string } | null)?.type === 'SKIP_WAITING') void self.skipWaiting();
+});
 clientsClaim();
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
@@ -26,6 +33,21 @@ precacheAndRoute(self.__WB_MANIFEST);
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/index.html'), {
     denylist: [/^\/api\//, /^\/cdn-cgi\//, /[?&]reauth=/],
+  }),
+);
+
+// Attachments never change once uploaded (the id is in the path): keep recent ones for offline use.
+registerRoute(
+  ({ url, request }) =>
+    url.origin === self.location.origin &&
+    url.pathname.startsWith('/api/v1/uploads/') &&
+    request.method === 'GET',
+  new CacheFirst({
+    cacheName: 'attachments',
+    plugins: [
+      new CacheableResponsePlugin({ statuses: [200] }),
+      new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 60, purgeOnQuotaError: true }),
+    ],
   }),
 );
 

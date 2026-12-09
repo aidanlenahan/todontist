@@ -3,6 +3,7 @@
  * Integrations (API tokens), Backups, Data and About. Everything except API tokens and backups is a
  * synced setting, saved as soon as it changes.
  */
+import { badgeSupported, INSTALL_HELP, promptInstall, useInstallState } from '../install.js';
 import { useEffect, useState, type ReactNode } from 'react';
 import { byOrder, sortedLabels } from '@todontist/client';
 import type { SettingsPatch } from '@todontist/sync';
@@ -138,6 +139,32 @@ function Row({ label, hint, children }: { label: ReactNode; hint?: ReactNode; ch
       </div>
       <div className="set-control">{children}</div>
     </div>
+  );
+}
+
+function InstallRow() {
+  const state = useInstallState();
+  if (state === 'installed')
+    return (
+      <Row label="App" hint="You’re using the installed app.">
+        {null}
+      </Row>
+    );
+  return (
+    <Row
+      label="Install the app"
+      hint={
+        state === 'prompt'
+          ? 'Opens in its own window, works offline, and can show notifications.'
+          : INSTALL_HELP[state]
+      }
+    >
+      {state === 'prompt' && (
+        <button type="button" className="btn primary" onClick={() => void promptInstall()}>
+          Install
+        </button>
+      )}
+    </Row>
   );
 }
 
@@ -324,6 +351,15 @@ function General() {
         checked={s.smartDateRecognition}
         onChange={(smartDateRecognition) => patch({ smartDateRecognition })}
       />
+      <InstallRow />
+      {badgeSupported() && (
+        <Toggle
+          label="Show Today’s count on the app icon"
+          hint="Overdue tasks included. Works in the installed app."
+          checked={s.appBadge}
+          onChange={(appBadge) => patch({ appBadge })}
+        />
+      )}
       <Toggle
         label="Sound when completing a task"
         checked={s.completionSound}

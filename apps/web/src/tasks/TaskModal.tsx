@@ -12,6 +12,7 @@ import { useData, useNow } from '../data.js';
 import { colorHex, deadlineChip, dueChip, durationLabel } from '../format.js';
 import { plainText, renderBlock } from '../markdown.js';
 import { closeTask, navigate, openTask } from '../router.js';
+import { SheetHandle } from '../ui/sheet-handle.js';
 import { confirmDialog, Modal } from '../ui/dialog.js';
 import { EmptyState } from '../ui/empty.js';
 import { Icon, type IconName } from '../ui/icons.js';
@@ -51,6 +52,7 @@ export function TaskModal({ id }: { id: string }) {
           }
         }}
       >
+        <SheetHandle onClose={close} />
         <div className="task-modal-head">
           {task ? <Crumb task={task} /> : <span />}
           <button

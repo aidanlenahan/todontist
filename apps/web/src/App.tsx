@@ -7,6 +7,7 @@ import { installKeyboard } from './keyboard.js';
 import { setOverridesSource, useShortcuts, type Overrides } from './keymap.js';
 import { ChordIndicator, KEYMAP_VIEW_KEY, openShortcutsHelp } from './shell/ShortcutsHelp.js';
 import { CelebrationHost } from './productivity/Panel.js';
+import { PullToRefresh } from './shell/PullToRefresh.js';
 import { openSettings } from './settings/Settings.js';
 import { openTemplates } from './templates/TemplatesDialog.js';
 import { backgroundRoute, Link, navigate, useRoute, type Route } from './router.js';
@@ -75,6 +76,7 @@ export function App() {
           <TopBar />
           <Banners />
           <main id="main" tabIndex={-1} aria-labelledby="view-title">
+            <PullToRefresh scroller={mainEl} />
             <div className="view">
               <View route={viewRoute} />
             </div>
@@ -94,6 +96,8 @@ export function App() {
     </DndRoot>
   );
 }
+
+const mainEl = () => document.getElementById('main');
 
 function View({ route }: { route: Route }) {
   const { state } = useData();

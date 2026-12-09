@@ -4796,3 +4796,89 @@ label.btn {
     display: none;
   }
 }
+
+/* ── Phase 14: mobile gestures, bottom sheet, update/install ─────────────── */
+@media (pointer: coarse) {
+  .task-row {
+    touch-action: pan-y;
+  }
+}
+.task-row.swiping {
+  transform: translateX(var(--swipe-x, 0));
+  z-index: 1;
+}
+.task-row:not(.swiping) {
+  transition: transform 180ms var(--ease);
+}
+/* The strip revealed behind a swiped row. */
+.task-li:has(.task-row[data-swipe])::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 -24px;
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--fg-3);
+}
+.task-li:has(.task-row[data-swipe^='right'])::before {
+  content: '✓ Done';
+  justify-content: flex-start;
+  padding-left: 14px;
+}
+.task-li:has(.task-row[data-swipe^='left'])::before {
+  content: 'Date ›';
+  justify-content: flex-end;
+  padding-right: 14px;
+}
+.task-li:has(.task-row[data-swipe='right armed'])::before {
+  background: var(--accent);
+}
+.task-li:has(.task-row[data-swipe='left armed'])::before {
+  background: #7a5cc4;
+}
+.sheet-handle {
+  display: none;
+}
+.app:has(.selbar) .fab {
+  display: none;
+}
+.pull-indicator {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 0;
+  overflow: hidden;
+  color: var(--fg-3);
+  font-size: 0.82rem;
+  gap: 6px;
+}
+.pull-indicator.armed {
+  color: var(--accent);
+}
+@media (max-width: 767px) {
+  .task-modal {
+    margin: auto 0 0;
+    height: calc(100% - 28px - env(safe-area-inset-top));
+    max-height: none;
+    border-radius: 14px 14px 0 0;
+    transition: transform 200ms var(--ease);
+  }
+  .sheet-handle {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding: 8px 0 2px;
+    border: none;
+    background: none;
+    touch-action: none;
+  }
+  .sheet-handle span {
+    width: 40px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--line-strong);
+  }
+}
