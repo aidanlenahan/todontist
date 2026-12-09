@@ -162,12 +162,12 @@ export function specFromRule(
       return { ...base, every: p.n, unit: 'week', weekdays: [...p.days].sort() };
     }
     case 'monthDays':
-      if (p.days.length !== 1) return null;
+      if (p.days.length !== 1 || (p.n ?? 1) > 1) return null;
       if (p.days[0] === -1) return { ...base, every: 1, unit: 'month', monthMode: 'last' };
       return p.days[0] === start.d ? { ...base, every: 1, unit: 'month' } : null;
     case 'nthWeekday': {
       const it = p.items[0];
-      if (p.items.length !== 1 || !it || it.month !== null) return null;
+      if (p.items.length !== 1 || !it || it.month !== null || (p.n ?? 1) > 1) return null;
       if (it.weekday !== isoWeekday(start)) return null;
       if (it.nth === -1 && isLastWeekdayOfMonth(start))
         return { ...base, every: 1, unit: 'month', monthMode: 'lastWeekday' };

@@ -55,10 +55,10 @@ export type RecurrencePattern =
   /** Weekly on these ISO weekdays; n = 2 for "every other …" */
   | { type: 'weekdays'; days: number[]; n: number }
   /** Monthly on these days; -1 = last day. Days past the month's end clamp to its last day. */
-  | { type: 'monthDays'; days: number[] }
+  | { type: 'monthDays'; days: number[]; n?: number }
   | { type: 'yearDates'; dates: { m: number; d: number }[] }
   /** nth (1–5, -1 = last) weekday, in a given month or every month */
-  | { type: 'nthWeekday'; items: { nth: number; weekday: number; month: number | null }[] }
+  | { type: 'nthWeekday'; items: { nth: number; weekday: number; month: number | null }[]; n?: number }
   /** nth workday of each month (-1 = last) */
   | { type: 'workdays'; items: number[] };
 
@@ -147,6 +147,69 @@ function workdayWord(c: Cursor): boolean {
   return c.accept('workday', 'workdays', 'weekday', 'weekdays') || c.acceptSeq(['business', 'day']);
 }
 
+// every 1st wed jan, 3rd thu jul / every last fri
+function nthWeekdayPattern(c: Cursor): RecurrencePattern | null {
+  const items = list(c, () =>
+    attempt(c, () => {
+      c.accept('the');
+      const nth = weekOrdinal(c);
+      if (nth === null) return null;
+      const weekday = weekdayItem(c);
+      if (weekday === null) return null;
+      const month = attempt(c, () => {
+        c.accept('of', 'in');
+        c.accept('the', 'each', 'every');
+        return c.accept('month') ? 0 : monthName(c);
+      });
+      return { nth, weekday, month: month || null };
+    }),
+  );
+  return items ? { type: 'nthWeekday', items } : null;
+}
+
+// every 2, 15, 27 / every 27th / every last day
+function monthDaysPattern(c: Cursor): RecurrencePattern | null {
+  const days = list(c, () =>
+    attempt(c, () => {
+      c.accept('the');
+      if (c.acceptSeq(['last', 'day'])) return -1;
+      if (c.acceptSeq(['first', 'day'])) return 1;
+      return dayOfMonth(c);
+    }),
+  );
+  if (!days) return null;
+  attempt(c, () => {
+    c.accept('of');
+    c.accept('the', 'each', 'every');
+    return c.accept('month') || null;
+  });
+  return { type: 'monthDays', days };
+}
+
+// every 14 jan, 14 apr / every jan 14
+function yearDatesPattern(c: Cursor): RecurrencePattern | null {
+  const dates = list(c, () =>
+    longest(
+      c,
+      () => {
+        const m = monthName(c);
+        if (m === null) return null;
+        const d = dayOfMonth(c);
+        return d === null ? null : { m, d };
+      },
+      () => {
+        c.accept('the');
+        const d = dayOfMonth(c, true);
+        if (d === null) return null;
+        c.accept('of');
+        const m = monthName(c);
+        return m === null ? null : { m, d };
+      },
+    ),
+  );
+  return dates ? { type: 'yearDates', dates } : null;
+}
+
 function body(c: Cursor, x: ResolvedContext): RecurrencePattern | null {
   const workdays = ALL_DAYS.filter((d) => !x.daysOff.includes(d));
   return longest<RecurrencePattern>(
@@ -161,9 +224,37 @@ function body(c: Cursor, x: ResolvedContext): RecurrencePattern | null {
       if (a) n = a.n;
       else if (c.accept('other')) n = c.accept('week', 'weeks') ? 2 : null;
       else if (c.accept('week')) n = 1;
-      if (n === null || n < 1 || !c.accept('on')) return null;
+      if (n === null || n < 1) return null;
+      c.accept('on'); // optional: the original app writes "every 2 weeks Sun at 12:00 pm"
       const days = weekdayList(c);
       return days ? { type: 'weekdays', days, n } : null;
+    },
+    // every month on the 15th / every 2 months on the last fri (the original app's wording)
+    () => {
+      let n = 1;
+      const a = attempt(c, () => {
+        const r = amount(c, false);
+        return r?.unit === 'month' ? r : null;
+      });
+      if (a) n = a.n;
+      else if (c.accept('other')) n = c.accept('month', 'months') ? 2 : 0;
+      else if (!c.accept('month')) return null;
+      if (n < 1) return null;
+      c.accept('on');
+      const p = longest<RecurrencePattern>(
+        c,
+        () => monthDaysPattern(c),
+        () => nthWeekdayPattern(c),
+      );
+      if (!p) return null;
+      if (p.type === 'nthWeekday' && p.items.some((it) => it.month !== null)) return null;
+      return n > 1 ? { ...p, n } : p;
+    },
+    // every year on jan 5
+    () => {
+      if (!c.accept('year')) return null;
+      c.accept('on');
+      return yearDatesPattern(c);
     },
     // every other week / every other fri
     () => {
@@ -198,25 +289,7 @@ function body(c: Cursor, x: ResolvedContext): RecurrencePattern | null {
       const days = weekdayList(c);
       return days ? { type: 'weekdays', days, n: 1 } : null;
     },
-    // every 1st wed jan, 3rd thu jul / every last fri
-    () => {
-      const items = list(c, () =>
-        attempt(c, () => {
-          c.accept('the');
-          const nth = weekOrdinal(c);
-          if (nth === null) return null;
-          const weekday = weekdayItem(c);
-          if (weekday === null) return null;
-          const month = attempt(c, () => {
-            c.accept('of', 'in');
-            c.accept('the', 'each', 'every');
-            return c.accept('month') ? 0 : monthName(c);
-          });
-          return { nth, weekday, month: month || null };
-        }),
-      );
-      return items ? { type: 'nthWeekday', items } : null;
-    },
+    () => nthWeekdayPattern(c),
     // every 15th workday, first workday, last workday
     () => {
       const items = list(c, () =>
@@ -230,47 +303,8 @@ function body(c: Cursor, x: ResolvedContext): RecurrencePattern | null {
       );
       return items ? { type: 'workdays', items } : null;
     },
-    // every 2, 15, 27 / every 27th / every last day
-    () => {
-      const days = list(c, () =>
-        attempt(c, () => {
-          c.accept('the');
-          if (c.acceptSeq(['last', 'day'])) return -1;
-          if (c.acceptSeq(['first', 'day'])) return 1;
-          return dayOfMonth(c);
-        }),
-      );
-      if (!days) return null;
-      attempt(c, () => {
-        c.accept('of');
-        c.accept('the', 'each', 'every');
-        return c.accept('month') || null;
-      });
-      return { type: 'monthDays', days };
-    },
-    // every 14 jan, 14 apr / every jan 14
-    () => {
-      const dates = list(c, () =>
-        longest(
-          c,
-          () => {
-            const m = monthName(c);
-            if (m === null) return null;
-            const d = dayOfMonth(c);
-            return d === null ? null : { m, d };
-          },
-          () => {
-            c.accept('the');
-            const d = dayOfMonth(c, true);
-            if (d === null) return null;
-            c.accept('of');
-            const m = monthName(c);
-            return m === null ? null : { m, d };
-          },
-        ),
-      );
-      return dates ? { type: 'yearDates', dates } : null;
-    },
+    () => monthDaysPattern(c),
+    () => yearDatesPattern(c),
   );
 }
 
@@ -425,6 +459,9 @@ function step(rule: RecurrenceRule, from: LocalDateTime, o: RecurrenceOptions): 
     const d = addDays(from.date, k);
     if (!matches(p, d, o)) continue;
     if (p.type === 'weekdays' && p.n > 1 && weekDiff(from.date, d, o.startDay) % p.n !== 0) continue;
+    if ((p.type === 'monthDays' || p.type === 'nthWeekday') && (p.n ?? 1) > 1) {
+      if ((d.y * 12 + d.m - (from.date.y * 12 + from.date.m)) % p.n! !== 0) continue;
+    }
     return { date: d, time };
   }
   return null;
