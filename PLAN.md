@@ -281,12 +281,13 @@ Done 2026-12-08. Code: `apps/web/src/settings/` (`Settings.tsx`, `admin-api.ts`,
 - [x] Data: export everything (server JSON incl. completed) and projects as a CSV zip; import a project (templates dialog); delete everything (typed phrase, safety backup first). After restore/wipe the sync epoch changes so every device does a full sync. Import from the original app via its API is Phase 15.
 - [x] Fix: Escape in a popover no longer also closes the Quick Add / task dialog around it
 
-## Phase 13 — Productivity & Karma
+## Phase 13 — Productivity & Karma ✅
 
-- [ ] Daily/weekly goals, streaks (current + longest), days off & vacation respected
-- [ ] Productivity panel: progress ring in header, 7-day bars by project, 4-week breakdown, total completed
-- [ ] Karma: points rules (add, complete on time, use features, goals, streaks; penalty for ≥5-day overdue), levels, trend graph — compute nightly into `stats_daily`
-- [ ] Goal-reached celebration
+- [x] Daily/weekly goals, days off & vacation respected (streaks dropped by request)
+- [x] Productivity panel: progress ring in header, 7-day bars by project, 4-week breakdown, total completed
+- [x] Karma: +2 complete (+1 on time), +1 add (≤10/day), +5 daily goal, +20 weekly goal, −2 per task ≥5 days overdue (not on vacation); 8 levels; 30-day trend. Computed on request from `completed_occurrences` (no nightly job needed)
+- [x] Goal-reached celebration (confetti + toast, once per day/week, respects reduced motion)
+- [x] Reopening a task or undoing a repeat completion un-counts it; Undo puts a reopened task back in its old place
 
 ## Phase 14 — PWA specifics
 

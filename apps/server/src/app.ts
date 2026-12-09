@@ -11,6 +11,7 @@ import { createChannels, type Channels } from './notify/channels.js';
 import { Notifier } from './notify/service.js';
 import { verifyToken } from './db/tokens.js';
 import { adminRoutes } from './routes/admin.js';
+import { computeProductivity } from './productivity.js';
 import { notifyRoutes } from './routes/notify.js';
 import { searchRoutes } from './routes/search.js';
 import { ChangeHub, syncRoutes } from './routes/sync.js';
@@ -84,6 +85,9 @@ export function createApp(config: Config, opts: AppOptions = {}) {
   api.route('/', uploadRoutes(db, ownerId, config.DATA_DIR));
   api.route('/', notifyRoutes(notifier));
   api.route('/', searchRoutes(db, ownerId));
+  api.get('/productivity', (c) =>
+    c.json(computeProductivity(db, ownerId, opts.clock ? new Date(opts.clock()) : new Date())),
+  );
   // After a restore or wipe, tell open devices to resync (seq -1 = data replaced).
   api.route(
     '/',

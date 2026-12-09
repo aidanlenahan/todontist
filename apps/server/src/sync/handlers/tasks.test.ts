@@ -26,6 +26,26 @@ describe('tasks', () => {
     expect(fail('task_add', { content: 'l5', parentId: id }).errorTag).toBe('LIMIT_EXCEEDED');
   });
 
+  it('reopening a task or reverting a repeat un-counts the completion', () => {
+    const { ok, db } = setup();
+    const count = () =>
+      (db.prepare('SELECT COUNT(*) AS n FROM completed_occurrences').get() as { n: number }).n;
+    const a = ok('task_add', { content: 'once' });
+    ok('task_complete', { id: a });
+    expect(count()).toBe(1);
+    ok('task_uncomplete', { id: a });
+    expect(count()).toBe(0);
+    const r = ok('task_add', {
+      content: 'daily',
+      due: due('2026-12-07', { isRecurring: true, string: 'every day' }),
+    });
+    ok('task_close', { id: r });
+    ok('task_close', { id: r });
+    expect(count()).toBe(2);
+    ok('task_revert_occurrence', { id: r });
+    expect(count()).toBe(1);
+  });
+
   it('rejects a section from another project', () => {
     const { ok, fail } = setup();
     const p1 = ok('project_add', { name: 'P1' });

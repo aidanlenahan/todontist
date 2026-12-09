@@ -6,6 +6,7 @@ import { openPalette } from './palette/CommandPalette.js';
 import { installKeyboard } from './keyboard.js';
 import { setOverridesSource, useShortcuts, type Overrides } from './keymap.js';
 import { ChordIndicator, KEYMAP_VIEW_KEY, openShortcutsHelp } from './shell/ShortcutsHelp.js';
+import { CelebrationHost } from './productivity/Panel.js';
 import { openSettings } from './settings/Settings.js';
 import { openTemplates } from './templates/TemplatesDialog.js';
 import { backgroundRoute, Link, navigate, useRoute, type Route } from './router.js';
@@ -86,6 +87,7 @@ export function App() {
         <QuickAddModal />
         <Toaster />
         <ChordIndicator />
+        <CelebrationHost />
         <SheetHost />
         <DialogHost />
       </div>

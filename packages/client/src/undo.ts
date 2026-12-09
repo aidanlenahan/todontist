@@ -125,15 +125,20 @@ export function inverseOf(state: DataState, c: NewCommand & { tempId?: string })
     case 'task_close': {
       const t = state.tasks[id];
       if (!t) return null;
-      if (c.type === 'task_close' && t.due?.isRecurring) return [cmd('task_update', { id, due: t.due })];
+      if (c.type === 'task_close' && t.due?.isRecurring)
+        return [cmd('task_update', { id, due: t.due }), cmd('task_revert_occurrence', { id })];
       const d = new Draft(state, '');
+      // Reopen, then put each task back where it was (reopening alone adds it at the end).
       return [t, ...taskDescendants(d, id)]
         .filter((x) => !x.checked)
-        .map((x) => cmd('task_uncomplete', { id: x.id }));
+        .flatMap((x) => [
+          cmd('task_uncomplete', { id: x.id }),
+          cmd('task_update', { id: x.id, orderKey: x.orderKey }),
+        ]);
     }
     case 'task_complete_occurrence': {
       const t = state.tasks[id];
-      return t ? [cmd('task_update', { id, due: t.due })] : null;
+      return t ? [cmd('task_update', { id, due: t.due }), cmd('task_revert_occurrence', { id })] : null;
     }
     case 'task_uncomplete':
       return state.tasks[id]?.checked ? [cmd('task_complete', { id })] : [];

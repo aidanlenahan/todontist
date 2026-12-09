@@ -95,6 +95,8 @@ export const commandArgSchemas = {
   /** Completes the task and its sub-tasks. On a recurring task this ends the recurrence. */
   task_complete: z.object({ id, completedAt: z.string().datetime().optional() }).strict(),
   task_uncomplete: z.object({ id }).strict(),
+  /** Undo of completing a recurring task: forget its latest completion (goals, karma, Completed). */
+  task_revert_occurrence: z.object({ id }).strict(),
   /** "Check it off": recurring tasks advance to the next occurrence, others complete. */
   task_close: z.object({ id }).strict(),
   /** Complete one occurrence of a recurring task and set its next due explicitly. */

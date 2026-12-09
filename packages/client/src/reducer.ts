@@ -291,6 +291,9 @@ const handlers: Handlers = {
     }
     completeTree(d, task);
   },
+  task_revert_occurrence() {
+    // Only the server keeps completion history.
+  },
   task_complete_occurrence(d, a) {
     const task = d.get('tasks', a.id);
     if (task && !task.checked) completeOccurrence(d, task, a.due as Due, a.resetSubtasks ?? false);

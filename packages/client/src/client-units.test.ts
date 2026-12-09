@@ -254,13 +254,17 @@ describe('undo inverses', () => {
       { type: 'task_move', args: { id: 't4', parentId: 't1', orderKey: 'at4' } },
     ]);
   });
-  it('reopens exactly what completing closed', () => {
+  it('reopens exactly what completing closed, back in its old place', () => {
     const inv = inverseOf(s, { type: 'task_complete', args: { id: 't1' } });
-    expect(inv?.map((c) => (c.args as { id: string }).id)).toEqual(['t1', 't4']);
+    expect(
+      inv?.filter((c) => c.type === 'task_uncomplete').map((c) => (c.args as { id: string }).id),
+    ).toEqual(['t1', 't4']);
+    expect(inv?.[1]).toEqual({ type: 'task_update', args: { id: 't1', orderKey: s.tasks.t1!.orderKey } });
   });
-  it('restores the previous due of a recurring task', () => {
+  it('restores the previous due of a recurring task and un-counts the completion', () => {
     expect(inverseOf(s, { type: 'task_close', args: { id: 't3' } })).toEqual([
       { type: 'task_update', args: { id: 't3', due: s.tasks.t3!.due } },
+      { type: 'task_revert_occurrence', args: { id: 't3' } },
     ]);
   });
   it('deletes what was added, and gives up on sent deletes', () => {

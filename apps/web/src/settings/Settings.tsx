@@ -567,7 +567,7 @@ function Productivity() {
       </Row>
       <div className="set-block">
         <p className="set-block-title">Days off</p>
-        <p className="set-note">Days off don’t break your streak.</p>
+        <p className="set-note">On days off there’s no daily goal; the top bar shows your week instead.</p>
         <div className="day-toggles" role="group" aria-label="Days off">
           {WEEKDAYS.map((d, i) => (
             <button
@@ -589,7 +589,7 @@ function Productivity() {
       </div>
       <Toggle
         label="Vacation mode"
-        hint="Pause goals and streaks while you’re away."
+        hint="Pause goals, and overdue tasks don’t cost karma, while you’re away."
         checked={s.vacationMode}
         onChange={(vacationMode) => patch({ vacationMode })}
       />

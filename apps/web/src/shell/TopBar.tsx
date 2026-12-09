@@ -19,6 +19,7 @@ import { showToast } from '../ui/toast.js';
 import { shortcutText } from '../keymap.js';
 import { openShortcutsHelp } from './ShortcutsHelp.js';
 import { openSettings } from '../settings/Settings.js';
+import { ProductivityButton } from '../productivity/Panel.js';
 import { openNotificationSettings } from './NotificationSettings.js';
 import { SearchBox } from './SearchBox.js';
 import { openPalette } from '../palette/CommandPalette.js';
@@ -50,6 +51,7 @@ export function TopBar() {
         >
           <Icon name="plus" />
         </button>
+        <ProductivityButton />
         <Notifications />
         <SettingsMenu />
       </div>

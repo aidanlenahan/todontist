@@ -31,6 +31,7 @@ type TaskCommands =
   | 'task_uncomplete'
   | 'task_close'
   | 'task_complete_occurrence'
+  | 'task_revert_occurrence'
   | 'task_duplicate';
 
 const LOGGED_FIELDS = ['content', 'description', 'due', 'deadline', 'priority', 'duration', 'labels'];
@@ -245,6 +246,11 @@ export const taskHandlers: Handlers<TaskCommands> = {
     for (const t of restore) {
       const placement = { projectId: t.projectId, sectionId: t.sectionId, parentId: t.parentId };
       assertTaskRoom(store, t.projectId, 1);
+      // It no longer counts as done (goals, karma, Completed view).
+      if (t.completedAt)
+        store
+          .stmt('DELETE FROM completed_occurrences WHERE owner_id = ? AND task_id = ? AND completed_at = ?')
+          .run(store.ownerId, t.id, t.completedAt);
       store.update('tasks', t.id, {
         checked: false,
         completedAt: null,
@@ -274,6 +280,18 @@ export const taskHandlers: Handlers<TaskCommands> = {
       }
     }
     completeTree(ctx, task, ctx.now);
+  },
+
+  task_revert_occurrence(ctx, a) {
+    const { store } = ctx;
+    store.require<Task>('tasks', a.id);
+    store
+      .stmt(
+        `DELETE FROM completed_occurrences WHERE id = (
+           SELECT id FROM completed_occurrences WHERE owner_id = ? AND task_id = ?
+           ORDER BY completed_at DESC, id DESC LIMIT 1)`,
+      )
+      .run(store.ownerId, a.id);
   },
 
   task_complete_occurrence(ctx, a) {
