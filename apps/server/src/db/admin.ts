@@ -57,7 +57,16 @@ export async function takeBackup(
 }
 
 /** Tables left alone by restore and wipe: this server's own state, not the person's data. */
-const KEEP_TABLES = new Set(['meta', 'users', 'push_subscriptions', 'api_tokens', 'notifications']);
+// Device and integration settings stay as they are when data is restored or wiped.
+const KEEP_TABLES = new Set([
+  'meta',
+  'users',
+  'push_subscriptions',
+  'api_tokens',
+  'notifications',
+  'feed_tokens',
+  'webhooks',
+]);
 
 function dataTables(db: DB): string[] {
   const rows = db

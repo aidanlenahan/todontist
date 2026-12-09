@@ -4882,3 +4882,53 @@ label.btn {
     background: var(--line-strong);
   }
 }
+
+/* ── Phase 15: integrations ──────────────────────────────────────────────── */
+.set-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 0.9rem;
+}
+.feed-url {
+  word-break: break-all;
+}
+.set-list .set-label code {
+  word-break: break-all;
+}
+.webhook-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+}
+.webhook-form .set-text {
+  width: 100%;
+}
+.event-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0 12px;
+  width: 100%;
+}
+.event-grid .set-check {
+  margin: 2px 0;
+  font-size: 0.84rem;
+}
+.import-report {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 0.9rem;
+}
+.import-report p {
+  margin: 0 0 6px;
+}
+.import-report ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}

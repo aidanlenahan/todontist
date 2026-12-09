@@ -39,6 +39,11 @@ const schema = z
     /** SMTP connection URL for email, e.g. smtps://user:pass@smtp.example.com:465 */
     SMTP_URL: z.string().default(''),
     SMTP_FROM: z.string().default(''),
+    /** Email to task: shared secret the Email Worker sends, the base address shown in the app
+     * (e.g. tasks@example.com), and senders allowed to use the plain address (comma-separated). */
+    INBOUND_EMAIL_SECRET: z.string().default(''),
+    INBOUND_EMAIL_ADDRESS: z.string().default(''),
+    INBOUND_EMAIL_ALLOWED_SENDERS: z.string().default(''),
   })
   .superRefine((c, ctx) => {
     if (c.AUTH_MODE === 'access') {

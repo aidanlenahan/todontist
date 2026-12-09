@@ -1,0 +1,25 @@
+# Todontist email-in Worker.
+# No account id here on purpose: wrangler picks the account from `wrangler login`
+# (or set CLOUDFLARE_ACCOUNT_ID in your shell when deploying).
+name = "todontist-email-in"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Email routing rules (tasks@<domain> -> this Worker) are created in the dashboard,
+# see README.md. Nothing here touches DNS or routing rules.
+
+[observability]
+enabled = true
+
+[vars]
+# Where the Todontist app lives. The Worker POSTs to $APP_URL/api/v1/inbound-email.
+APP_URL = "https://todont.alenahan.net"
+# Hard cap on message size in bytes (Email Routing itself caps at 25 MiB).
+MAX_BYTES = "10485760"
+
+# Secrets (set with `npx wrangler secret put <NAME>`, never commit them):
+#   INBOUND_EMAIL_SECRET     same value as INBOUND_EMAIL_SECRET in the app's deploy/.env
+#   CF_ACCESS_CLIENT_ID      Cloudflare Access service token client id
+#   CF_ACCESS_CLIENT_SECRET  Cloudflare Access service token client secret
+#   ALLOWED_SENDERS          comma list of envelope senders allowed to create tasks,
+#                            e.g. "me@example.com,@example.org" (a leading @ allows a whole domain)

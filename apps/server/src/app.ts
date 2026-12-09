@@ -12,6 +12,10 @@ import { Notifier } from './notify/service.js';
 import { verifyToken } from './db/tokens.js';
 import { adminRoutes } from './routes/admin.js';
 import { computeProductivity } from './productivity.js';
+import { icalRoutes, integrationRoutes } from './integrations/routes.js';
+import { restRoutes } from './integrations/rest.js';
+import { docsRoutes } from './integrations/openapi.js';
+import { Webhooks } from './integrations/webhooks.js';
 import { notifyRoutes } from './routes/notify.js';
 import { searchRoutes } from './routes/search.js';
 import { ChangeHub, syncRoutes } from './routes/sync.js';
@@ -29,13 +33,24 @@ export interface AppOptions {
   channels?: Channels;
   /** Clock for the notifier (ms) */
   clock?: () => number;
+  /** fetch for webhook deliveries (tests pass a fake) */
+  fetch?: typeof fetch;
 }
 
 export function createApp(config: Config, opts: AppOptions = {}) {
   const db = opts.db ?? openDatabase(path.join(config.DATA_DIR, 'todontist.db'));
   const ownerId = ensureOwner(db);
   const hub = new ChangeHub();
-  const engine = new SyncEngine(db, ownerId, { ...opts.engine, onChange: (seq) => hub.publish(seq) });
+  const webhooks = new Webhooks(db, ownerId, opts.fetch);
+  const engine = new SyncEngine(db, ownerId, {
+    ...opts.engine,
+    onChange: (seq) => {
+      hub.publish(seq);
+      webhooks.kick();
+    },
+  });
+  // Retry failed deliveries every minute.
+  setInterval(() => void webhooks.run(), 60_000).unref();
 
   const notifier = new Notifier(db, engine, opts.channels ?? createChannels(config), opts.clock).setAppUrl(
     config.APP_URL,
@@ -72,7 +87,7 @@ export function createApp(config: Config, opts: AppOptions = {}) {
       aud: config.ACCESS_AUD,
       allowedEmails: config.ACCESS_ALLOWED_EMAILS,
       allowedServiceTokens: config.ACCESS_ALLOWED_SERVICE_TOKENS,
-      publicPaths: ['/healthz'],
+      publicPaths: ['/healthz', '/ical/', '/api/v1/inbound-email'],
       verifyApiToken: (t) => verifyToken(db, t),
       ...opts.access,
     }),
@@ -85,6 +100,28 @@ export function createApp(config: Config, opts: AppOptions = {}) {
   api.route('/', uploadRoutes(db, ownerId, config.DATA_DIR));
   api.route('/', notifyRoutes(notifier));
   api.route('/', searchRoutes(db, ownerId));
+  api.route(
+    '/',
+    integrationRoutes(
+      db,
+      ownerId,
+      engine,
+      webhooks,
+      {
+        secret: config.INBOUND_EMAIL_SECRET,
+        address: config.INBOUND_EMAIL_ADDRESS,
+        allowedSenders: config.INBOUND_EMAIL_ALLOWED_SENDERS.split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean),
+        dataDir: config.DATA_DIR,
+        clock: opts.clock ? () => new Date(opts.clock!()) : undefined,
+      },
+      opts.fetch,
+    ),
+  );
+  api.route('/', docsRoutes(config.APP_URL ?? null));
+  // REST for scripts and the MCP server (after the sync routes: /tasks/completed is theirs).
+  api.route('/', restRoutes(db, ownerId, engine, opts.clock ? () => new Date(opts.clock!()) : undefined));
   api.get('/productivity', (c) =>
     c.json(computeProductivity(db, ownerId, opts.clock ? new Date(opts.clock()) : new Date())),
   );
@@ -95,6 +132,7 @@ export function createApp(config: Config, opts: AppOptions = {}) {
   );
   api.all('*', (c) => c.json({ error: 'not_found' }, 404));
   app.route('/api/v1', api);
+  app.route('/', icalRoutes(db, ownerId, config.APP_URL ?? null, opts.clock));
 
   // Static web app with SPA fallback (only when a build is present).
   const staticDir = path.resolve(config.STATIC_DIR);
@@ -104,5 +142,5 @@ export function createApp(config: Config, opts: AppOptions = {}) {
     app.get('*', serveStatic({ root, path: 'index.html' }));
   }
 
-  return Object.assign(app, { db, engine, notifier });
+  return Object.assign(app, { db, engine, notifier, webhooks });
 }

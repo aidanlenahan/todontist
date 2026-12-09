@@ -33,6 +33,7 @@ import {
   type Backup,
 } from './admin-api.js';
 import { chipOrder, QUICK_ADD_CHIPS, type ChipId } from './chips.js';
+import { CalendarFeeds, EmailIn, TodoistImport, Webhooks } from './IntegrationLinks.js';
 import { zip } from './zip.js';
 
 export type SettingsSection =
@@ -774,7 +775,9 @@ function Integrations() {
           </ul>
         )}
       </div>
-      <p className="set-note">Calendar feeds and email-to-task come with the integrations update.</p>
+      <CalendarFeeds />
+      <EmailIn />
+      <Webhooks />
     </>
   );
 }
@@ -946,7 +949,7 @@ function DataSection({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <div className="set-block">
-        <p className="set-block-title">Import</p>
+        <p className="set-block-title">Import a project</p>
         <p className="set-note">Add a project from a CSV or JSON file, e.g. exported from Todoist.</p>
         <button
           type="button"
@@ -959,6 +962,7 @@ function DataSection({ onClose }: { onClose: () => void }) {
           <Icon name="down" size={15} /> Import a project…
         </button>
       </div>
+      <TodoistImport />
       <div className="set-block danger-zone">
         <p className="set-block-title">Delete everything</p>
         <p className="set-note">

@@ -298,14 +298,14 @@ Done 2026-12-08. Code: `apps/web/src/settings/` (`Settings.tsx`, `admin-api.ts`,
 - [x] App badge (Badging API) with the Today count, overdue included (setting, on by default)
 - [ ] Desktop: global quick-add hotkey isn't possible from a PWA → optional tiny Tauri/Electron wrapper later
 
-## Phase 15 — Integrations
+## Phase 15 — Integrations ✅
 
-- [ ] **Migration from the original app** (do early, right after Phase 1–2, to dogfood with real data): use the official API v1 with your personal token → import projects, sections, tasks (incl. recurring due strings, deadlines, durations, order), labels, filters, comments, attachments (download), reminders, completed history where available; dry-run report; idempotent re-run
-- [ ] iCal feed (`/ical/<token>.ics`): all-day vs timed vs duration, recurring expansion (RRULE where expressible, else expanded instances), completed removed, per-project feeds
-- [ ] Email-to-task: Cloudflare Email Routing → Email Worker → `POST /api/inbound-email` (service token); per-project addresses (`tasks+<project-token>@<domain>`); subject → task with Quick Add parsing (`<date …>`, `@label`, `p1`), body/attachments → comment
-- [ ] Browser extension (MV3, Chrome/Firefox): add current page/selection as task via API token + Access service token
-- [ ] REST API docs (OpenAPI) for your own scripts; optional webhooks
-- [ ] Optional: MCP server exposing your tasks to Claude
+- [x] **Import from Todoist** (Settings › Import & export): official API v1 + personal token (used once, never stored) → labels, filters, projects (nested, favorites, view), sections, tasks (sub-tasks, order, priority, labels, dates incl. repeats, deadlines, durations), comments with files downloaded, reminders (not location), a year of completion history (for productivity/karma). Dry-run report first (incl. repeat strings we can't parse); re-runs skip what's already imported (`import_map`). Runs as a background job (Cloudflare's 100 s limit).
+- [x] iCal feed `/ical/<token>.ics` (public path, secret token; Access bypass rule needed): all-day vs timed (UTC) vs duration, repeats expanded 6 months ahead, deadlines as all-day events, completed left out; per-account and per-project feeds; reset/delete links
+- [x] Email-to-task: `POST /api/v1/inbound-email` (shared secret; public path, Access service token in front); `tasks@…` → Inbox from allowed senders, `tasks+<token>@…` per project; subject with Quick Add syntax, body → description (quotes/signature stripped), attachments → comments. Cloudflare Email Worker in `workers/email-in` (deployed separately)
+- [ ] Browser extension (skipped for now)
+- [x] REST API for scripts (`/api/v1/tasks`, `/projects`, `/labels`, `/filters`, `/completed`, Quick Add text or fields, filter syntax), OpenAPI at `/api/v1/openapi.json`, docs at `/api/v1/docs`; webhooks (activity-log driven, HMAC-signed, retried in order, auto-off after 50 failures)
+- [x] MCP server (`apps/mcp`, stdio) exposing tasks to Claude
 - [ ] Optional: Google Calendar two-way sync (later)
 
 ## Phase 16 — Optional AI features (Claude API, later)

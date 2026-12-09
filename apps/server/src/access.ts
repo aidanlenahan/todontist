@@ -33,6 +33,7 @@ export interface AccessOptions {
 
 export function accessMiddleware(opts: AccessOptions) {
   const publicPaths = new Set(opts.publicPaths ?? []);
+  const prefixes = [...publicPaths].filter((p) => p.endsWith('/'));
   const allowedEmails = new Set(opts.allowedEmails.map((e) => e.toLowerCase()));
   const allowedServiceTokens = new Set(opts.allowedServiceTokens);
   const issuer = `https://${opts.teamDomain}`;
@@ -42,7 +43,8 @@ export function accessMiddleware(opts: AccessOptions) {
       : undefined;
 
   return createMiddleware<AccessEnv>(async (c, next) => {
-    if (publicPaths.has(c.req.path)) return next();
+    // Entries ending in "/" are prefixes (e.g. "/ical/": feeds check their own secret).
+    if (publicPaths.has(c.req.path) || prefixes.some((p) => c.req.path.startsWith(p))) return next();
 
     // A personal API token, for scripts. (Cloudflare Access still has to let the request through:
     // use an Access service token alongside it, or a bypass rule for /api/v1.)

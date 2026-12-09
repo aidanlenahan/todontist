@@ -19,6 +19,41 @@ function safeName(name: string): string {
   return (cleaned || 'file').slice(0, 255);
 }
 
+/** Saves a file under DATA_DIR/uploads and records it; returns the attachment to put on a comment. */
+export function storeUpload(
+  db: DB,
+  ownerId: string,
+  dataDir: string,
+  name: string,
+  type: string,
+  bytes: Buffer,
+): Attachment {
+  const dir = path.join(dataDir, 'uploads');
+  mkdirSync(dir, { recursive: true });
+  const id = ulid();
+  const fileName = safeName(name);
+  const mime = (type || 'application/octet-stream').toLowerCase();
+  writeFileSync(path.join(dir, id), bytes, { flag: 'wx' });
+  db.prepare(
+    'INSERT INTO uploads (id, owner_id, file_name, mime, size, sha256, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).run(
+    id,
+    ownerId,
+    fileName,
+    mime,
+    bytes.length,
+    createHash('sha256').update(bytes).digest('hex'),
+    new Date().toISOString(),
+  );
+  return {
+    uploadId: id,
+    fileName,
+    fileType: mime,
+    fileSize: bytes.length,
+    url: `/api/v1/uploads/${id}/${encodeURIComponent(fileName)}`,
+  };
+}
+
 export function uploadRoutes(db: DB, ownerId: string, dataDir: string) {
   const dir = path.join(dataDir, 'uploads');
   mkdirSync(dir, { recursive: true });
@@ -32,28 +67,7 @@ export function uploadRoutes(db: DB, ownerId: string, dataDir: string) {
       const file = body.file;
       if (!(file instanceof File)) return c.json({ error: 'Send the file in a "file" form field' }, 400);
       const bytes = Buffer.from(await file.arrayBuffer());
-      const id = ulid();
-      const fileName = safeName(file.name);
-      const mime = (file.type || 'application/octet-stream').toLowerCase();
-      writeFileSync(path.join(dir, id), bytes, { flag: 'wx' });
-      db.prepare(
-        'INSERT INTO uploads (id, owner_id, file_name, mime, size, sha256, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      ).run(
-        id,
-        ownerId,
-        fileName,
-        mime,
-        bytes.length,
-        createHash('sha256').update(bytes).digest('hex'),
-        new Date().toISOString(),
-      );
-      const attachment: Attachment = {
-        uploadId: id,
-        fileName,
-        fileType: mime,
-        fileSize: bytes.length,
-        url: `/api/v1/uploads/${id}/${encodeURIComponent(fileName)}`,
-      };
+      const attachment = storeUpload(db, ownerId, dataDir, file.name, file.type, bytes);
       return c.json(attachment, 201);
     },
   );

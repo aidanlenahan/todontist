@@ -269,4 +269,38 @@ export const MIGRATIONS: string[] = [
     last_used_at TEXT
   );
   `,
+  /* 5: integrations — calendar feeds and email-in addresses, webhooks, import id map */ `
+  CREATE TABLE feed_tokens (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id),
+    kind TEXT NOT NULL CHECK (kind IN ('ical', 'email')),
+    project_id TEXT,
+    token TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT
+  );
+  CREATE UNIQUE INDEX feed_tokens_scope ON feed_tokens (owner_id, kind, IFNULL(project_id, ''));
+  CREATE TABLE webhooks (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id),
+    url TEXT NOT NULL,
+    secret TEXT NOT NULL,
+    events TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    last_at TEXT,
+    last_status INTEGER,
+    last_error TEXT,
+    failures INTEGER NOT NULL DEFAULT 0,
+    cursor INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE import_map (
+    owner_id TEXT NOT NULL,
+    source TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    local_id TEXT NOT NULL,
+    PRIMARY KEY (owner_id, source, kind, source_id)
+  );
+  `,
 ];
