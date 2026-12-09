@@ -329,8 +329,11 @@ export class SyncClient {
     const token = this.token;
     const failures = this.failures;
     const idMap = { ...this.idMap };
+    const rows = Object.values(changes.put).reduce((n, list) => n + (list?.length ?? 0), 0);
     this.persist(async () => {
       const p = this.opts.persistence;
+      // Saving thousands of rows blocks the page for a while: let the new data draw first.
+      if (rows > 1000) await new Promise((r) => setTimeout(r, 50));
       await p.saveResponse(changes, token);
       if (r.done.length) await p.removePending(r.done);
       if (remapped.length) await p.putPending(remapped);

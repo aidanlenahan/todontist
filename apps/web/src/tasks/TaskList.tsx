@@ -257,6 +257,18 @@ export function TaskList({
     return null;
   };
 
+  // Long lists (big projects, searches with thousands of hits) draw in chunks as you scroll:
+  // drawing every row at once froze the page for seconds.
+  const [limit, setLimit] = useState(ROW_CHUNK);
+  useEffect(() => setLimit(ROW_CHUNK), [listId]);
+  useEffect(() => {
+    const all = () => setLimit(Infinity);
+    window.addEventListener('beforeprint', all);
+    return () => window.removeEventListener('beforeprint', all);
+  }, []);
+  const shown = Math.max(limit, pos ? pos.index + 1 : 0);
+  const more = rows.length - shown;
+
   const out: ReactNode[] = [];
   // A leading group without a header and without rows (e.g. a project with tasks only in sections).
   const lead = visibleGroups[0];
@@ -273,6 +285,7 @@ export function TaskList({
       />
     ) : null;
   rows.forEach((r, i) => {
+    if (i >= shown) return;
     if (pos && pos.index === i) out.push(editor(pos.group, pos.depth));
     if (r.type === 'header' && r.group.section) {
       const gi = visibleGroups.indexOf(r.group);
@@ -288,13 +301,15 @@ export function TaskList({
   });
 
   const lastSection = visibleGroups.at(-1)?.section;
-  if (lastSection) out.push(sectionLine(lastSection, null));
+  if (more > 0)
+    out.push(<ShowMore key="show-more" count={more} onMore={() => setLimit(shown + ROW_CHUNK)} />);
+  else if (lastSection) out.push(sectionLine(lastSection, null));
 
   return (
     <div className="task-list" data-list-id={listId} data-can-add={canAdd ? '' : undefined}>
       <SortableContext
         id={listId}
-        items={rows.map((r) => r.id)}
+        items={(more > 0 ? rows.slice(0, shown) : rows).map((r) => r.id)}
         strategy={
           mode === 'static' && !visibleGroups.some((g) => g.drop) ? () => null : verticalListSortingStrategy
         }
@@ -405,6 +420,31 @@ function onDrop(
 }
 
 // ── Group header ──────────────────────────────────────────────────────────
+
+const ROW_CHUNK = 200;
+
+/** Draws the next chunk when it scrolls near the viewport (or on click, for keyboard users). */
+function ShowMore({ count, onMore }: { count: number; onMore: () => void }) {
+  const ref = useRef<HTMLLIElement>(null);
+  const latest = useRef(onMore);
+  latest.current = onMore;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && latest.current(), {
+      rootMargin: '1200px 0px',
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [count]);
+  return (
+    <li ref={ref} className="show-more" role="none">
+      <button type="button" className="btn" onClick={onMore}>
+        Show {count.toLocaleString()} more
+      </button>
+    </li>
+  );
+}
 
 function GroupHeader({ row, listId, rows }: { row: HeaderRow; listId: string; rows: Row[] }) {
   const g = row.group;

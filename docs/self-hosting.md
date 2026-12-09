@@ -77,7 +77,18 @@ docker compose logs -f
 
 Open `https://todont.alenahan.net`: you should get the Access login, then see "Signed in as …".
 
-Update: `git pull && docker compose up -d --build`.
+Update with a versioned release (keeps the 5 newest images so you can roll back):
+
+```bash
+cd /srv/todontist && git pull
+deploy/release.sh              # builds todontist:<git describe>, restarts the app
+deploy/release.sh rollback     # lists kept versions
+deploy/release.sh rollback v0.17.0-3-gabc123   # runs an older one
+```
+
+Before applying a database upgrade the app copies the database to
+`data/backups/todontist-<time>-v<N>-before-upgrade.db` (the newest 5 are kept). Rolling back to an image
+older than the database schema is refused at startup: restore that backup first (section 7).
 
 ## 6. Staging (optional)
 
@@ -106,9 +117,37 @@ chown 1000:1000 data/todontist.db
 docker compose start app
 ```
 
-A client whose sync token is ahead of the restored database falls back to a full sync automatically. To be
-sure every device sees the restored state, restore before making new changes, and force a full resync on each
-device (a "Resync everything" button is planned for Phase 3).
+Easier: Settings › Backups › "Restore from a file" (it backs up the current data first, and every open
+device reloads the restored data on its own). The command-line route above is for when the app won't start.
+
+**Restore drill.** `deploy/restore-drill.sh` proves the newest backup actually restores: it starts a
+throwaway copy of the app on a spare port with that backup, checks the task count through the API, and
+cleans up. Run it after big changes, or monthly.
+
+## 8. Logs, metrics and limits
+
+- Logs are JSON lines (`docker compose logs app`). `LOG_LEVEL=debug` shows every request; the default
+  `info` shows warnings, errors and lifecycle. Calendar-feed secrets and upload ids are masked.
+- `GET /api/v1/metrics` (Prometheus text format) needs your login or a service token: request counts by
+  status, latency histogram, open tasks, database size, failing webhooks.
+- Browser errors are sent to the server and listed in Settings › About › Error reports.
+- Rate limits (per IP for public paths, per token for scripts): 20 failed logins then 10/min, calendar
+  feeds and inbound email 60/min, API tokens 300/min. Your own browser session is never locked out.
+
+## 9. Email
+
+- **Sending** (reminder emails): Cloudflare Email Sending, with a subdomain onboarded in the dashboard and an
+  API token with only "Email Sending: Edit":
+  `SMTP_URL=smtps://api_token:<token>@smtp.mx.cloudflare.net:465`,
+  `SMTP_FROM=Todontist <noreply@todont.example.net>`.
+- **Email to task**: see `workers/email-in/README.md`. Needs Email Routing on the domain, the Worker, an
+  Access service token for `/api/v1/inbound-email`, and the `INBOUND_EMAIL_*` settings.
+
+## 10. Calendar feeds
+
+Calendar apps can't log in to Access, so add a second Access application for the path `/ical/*` on the
+same hostname with a **Bypass** policy (Include: Everyone). Each feed URL carries a long secret; reset it
+in Settings › Integrations if it leaks.
 
 ## Troubleshooting
 

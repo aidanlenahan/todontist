@@ -1,3 +1,4 @@
+import { log } from './log.js';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
@@ -14,13 +15,13 @@ pruneSyncBookkeeping(app.db);
 const prune = setInterval(() => pruneSyncBookkeeping(app.db), 86_400_000);
 prune.unref();
 const stopBackups = startBackupScheduler(app.db, path.join(config.DATA_DIR, 'backups'), (e) =>
-  console.error('backup failed', e),
+  log.error({ err: e }, 'backup failed'),
 );
 
 const stopNotifier = app.notifier.start();
 
 const server = serve({ fetch: app.fetch, port: config.PORT, hostname: config.HOST }, (info) => {
-  console.log(`todontist ${VERSION} listening on ${info.address}:${info.port} (auth: ${config.AUTH_MODE})`);
+  log.info({ version: VERSION, address: info.address, port: info.port, auth: config.AUTH_MODE }, 'listening');
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

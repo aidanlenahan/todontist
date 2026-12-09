@@ -3,6 +3,7 @@
  * Integrations (API tokens), Backups, Data and About. Everything except API tokens and backups is a
  * synced setting, saved as soon as it changes.
  */
+import { apiFetch } from '../api.js';
 import { badgeSupported, INSTALL_HELP, promptInstall, useInstallState } from '../install.js';
 import { useEffect, useState, type ReactNode } from 'react';
 import { byOrder, sortedLabels } from '@todontist/client';
@@ -161,7 +162,7 @@ function InstallRow() {
       }
     >
       {state === 'prompt' && (
-        <button type="button" className="btn primary" onClick={() => void promptInstall()}>
+        <button type="button" className="btn btn-primary" onClick={() => void promptInstall()}>
           Install
         </button>
       )}
@@ -789,6 +790,7 @@ const KIND: Record<Backup['kind'], string> = {
   manual: 'Made by you',
   'before-restore': 'Before a restore',
   'before-wipe': 'Before deleting everything',
+  'before-upgrade': 'Before an upgrade',
 };
 
 const size = (n: number) =>
@@ -1017,7 +1019,70 @@ function About() {
           {tasks} open tasks · {synced ? 'synced' : 'not synced yet'}
         </span>
       </Row>
+      <Row label="App version">
+        <code>{__APP_VERSION__}</code>
+      </Row>
+      <ErrorReports />
       <p className="set-note">Todontist is a personal, self-hosted task manager.</p>
     </>
+  );
+}
+
+interface ClientError {
+  id: number;
+  at: string;
+  message: string;
+  stack: string;
+  url: string;
+  version: string;
+  userAgent: string;
+  count: number;
+}
+
+/** Errors browsers reported to the server (newest first), so phone crashes aren't invisible. */
+function ErrorReports() {
+  const [errors, setErrors] = useState<ClientError[] | null>(null);
+  const load = () =>
+    apiFetch<{ errors: ClientError[] }>('/client-errors')
+      .then((r) => setErrors(r.errors))
+      .catch(() => setErrors([]));
+  useEffect(() => void load(), []);
+  if (!errors) return null;
+  return (
+    <div className="set-block">
+      <p className="set-block-title">Error reports</p>
+      {errors.length > 0 && (
+        <button
+          type="button"
+          className="btn small"
+          onClick={() =>
+            void fetch('/api/v1/client-errors', { method: 'DELETE', credentials: 'same-origin' }).then(load)
+          }
+        >
+          Clear
+        </button>
+      )}
+      {errors.length === 0 ? (
+        <p className="set-note">No errors reported by your devices.</p>
+      ) : (
+        <ul className="error-list">
+          {errors.map((e) => (
+            <li key={e.id}>
+              <div className="err-msg">{e.message}</div>
+              <div className="err-meta">
+                {new Date(e.at).toLocaleString()}
+                {e.count > 1 ? ` · ${e.count} times` : ''} · {e.url || '/'} · version {e.version || '?'}
+              </div>
+              {e.stack && (
+                <details>
+                  <summary>Details</summary>
+                  <pre>{`${e.stack}\n\n${e.userAgent}`}</pre>
+                </details>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

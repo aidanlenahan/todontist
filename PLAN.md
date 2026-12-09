@@ -315,15 +315,15 @@ Done 2026-12-08. Code: `apps/web/src/settings/` (`Settings.tsx`, `admin-api.ts`,
 - [ ] Screenshot/text → tasks
 - [ ] Break a task into sub-tasks
 
-## Phase 17 — Quality, security, ops
+## Phase 17 — Quality, security, ops ✅
 
-- [ ] E2E Playwright suites: quick add, recurrence completion, drag reorder, offline queue → reconnect, filter views, board, calendar
-- [ ] Load test with 10k tasks (virtualized lists, filter speed < 50 ms)
-- [ ] Security: Access JWT verification, CSP, sanitize markdown (DOMPurify), upload type/size limits, no secrets in client, rate limit inbound email/API, dependency audit (Renovate)
-- [ ] Observability: structured logs (pino), error tracking (self-hosted GlitchTip or Sentry), `/metrics`
-- [ ] Backup restore drill documented and tested
-- [ ] Release process: tagged images, `docker compose pull && up -d`, DB migrations run on boot with automatic pre-migration backup
-- [ ] Docs: user guide (quick add, dates, filters cheat-sheet), self-hosting guide (tunnel + Access setup)
+- [x] E2E Playwright suites (`e2e/`, `pnpm e2e`): quick add, recurrence completion, drag reorder (mouse + keyboard), offline queue → reconnect, filter views, board, calendar, mobile swipe. Runs in CI.
+- [x] Load test with 10k tasks (`e2e/run.sh --project perf`): filters < 50 ms (unit perf test); server sibling index + cheaper row conversion; gzip on the API; device copy saved after first paint; long lists draw in chunks of 200 as you scroll (instead of full virtualization).
+- [x] Security: Access JWT verification, CSP, DOMPurify, upload size limit + forced download for non-inline types, rate limits (failed logins, public paths, API tokens), 10 MB JSON body cap, zod 4 / @hono/node-server 2 (audit clean except an unused transitive copy in the MCP SDK), Renovate config.
+- [x] Observability: pino JSON logs with secrets masked, `/api/v1/metrics` (Prometheus), browser error reports stored on the server and listed in Settings › About (instead of GlitchTip/Sentry).
+- [x] Backup restore drill: `deploy/restore-drill.sh`, documented in self-hosting §7.
+- [x] Release process: `deploy/release.sh` (versioned images, keeps 5, `rollback`), migrations on boot with an automatic before-upgrade backup; an older version refuses a newer database.
+- [x] Docs: `docs/user-guide.md`, `docs/self-hosting.md` (release, restore, logs/metrics/limits, email, calendar bypass).
 
 ---
 

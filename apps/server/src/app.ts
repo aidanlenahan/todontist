@@ -1,7 +1,13 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { compress } from 'hono/compress';
 import { secureHeaders } from 'hono/secure-headers';
+import { log, safePath } from './log.js';
+import { Metrics } from './metrics.js';
+import { opsRoutes } from './routes/ops.js';
+import { defaultLimits, failureLimit, requestLimit, type Limits } from './ratelimit.js';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { APP_NAME } from '@todontist/core';
 import { accessMiddleware, type AccessEnv, type AccessOptions } from './access.js';
@@ -35,6 +41,8 @@ export interface AppOptions {
   clock?: () => number;
   /** fetch for webhook deliveries (tests pass a fake) */
   fetch?: typeof fetch;
+  /** Rate limits (tests pass their own) */
+  limits?: Limits;
 }
 
 export function createApp(config: Config, opts: AppOptions = {}) {
@@ -79,6 +87,57 @@ export function createApp(config: Config, opts: AppOptions = {}) {
   // Unauthenticated liveness probe for Docker; reveals nothing.
   app.get('/healthz', (c) => c.text('ok'));
 
+  // Request log + metrics for everything but static files and the health probe.
+  const metrics = new Metrics();
+  app.use('*', async (c, next) => {
+    const p = c.req.path;
+    const isApi = p.startsWith('/api/') || p.startsWith('/ical/');
+    if (!isApi) return next();
+    const t0 = performance.now();
+    await next();
+    const seconds = (performance.now() - t0) / 1000;
+    const status = c.res.status;
+    // Long-lived event streams would skew the timings.
+    if (!p.endsWith('/events')) metrics.observe(seconds);
+    metrics.inc(
+      'todontist_http_requests_total',
+      { status: `${String(status)[0]}xx` },
+      1,
+      'API requests by status class',
+    );
+    if (status === 429) metrics.inc('todontist_rate_limited_total', {}, 1, 'Requests refused by rate limits');
+    const entry = {
+      method: c.req.method,
+      path: safePath(p),
+      status,
+      ms: Math.round(seconds * 1000),
+      who: c.get('identity')?.kind,
+    };
+    if (status >= 500) log.error(entry, 'request');
+    else if (status >= 400) log.warn(entry, 'request');
+    else log.debug(entry, 'request');
+  });
+
+  // Compress JSON (a full sync of 10,000 tasks is ~5 MB, ~0.5 MB gzipped). Not the live event
+  // stream (it must flush as it goes) or uploads (already compressed or binary).
+  const gzip = compress();
+  app.use('/api/v1/*', (c, next) =>
+    c.req.path.endsWith('/events') || c.req.path.startsWith('/api/v1/uploads/') ? next() : gzip(c, next),
+  );
+
+  // Everything else is JSON: cap it (uploads, restores and inbound email set their own limits).
+  const ownLimits = ['/api/v1/uploads', '/api/v1/backups/restore', '/api/v1/inbound-email'];
+  const jsonLimit = bodyLimit({
+    maxSize: 10 * 1024 * 1024,
+    onError: (c) => c.json({ error: 'Request too large' }, 413),
+  });
+  app.use('/api/v1/*', (c, next) =>
+    ownLimits.some((p) => c.req.path.startsWith(p)) ? next() : jsonLimit(c, next),
+  );
+
+  const publicPaths = ['/healthz', '/ical/', '/api/v1/inbound-email'];
+  const limits = opts.limits ?? defaultLimits();
+  app.use('*', failureLimit(limits));
   app.use(
     '*',
     accessMiddleware({
@@ -87,11 +146,12 @@ export function createApp(config: Config, opts: AppOptions = {}) {
       aud: config.ACCESS_AUD,
       allowedEmails: config.ACCESS_ALLOWED_EMAILS,
       allowedServiceTokens: config.ACCESS_ALLOWED_SERVICE_TOKENS,
-      publicPaths: ['/healthz', '/ical/', '/api/v1/inbound-email'],
+      publicPaths,
       verifyApiToken: (t) => verifyToken(db, t),
       ...opts.access,
     }),
   );
+  app.use('*', requestLimit(limits, publicPaths));
 
   const api = new Hono<AccessEnv>();
   api.get('/version', (c) => c.json({ name: APP_NAME, version: VERSION }));
@@ -130,6 +190,7 @@ export function createApp(config: Config, opts: AppOptions = {}) {
     '/',
     adminRoutes(db, ownerId, config.DATA_DIR, () => hub.publish(-1)),
   );
+  api.route('/', opsRoutes(db, ownerId, metrics, opts.clock ? () => new Date(opts.clock!()) : undefined));
   api.all('*', (c) => c.json({ error: 'not_found' }, 404));
   app.route('/api/v1', api);
   app.route('/', icalRoutes(db, ownerId, config.APP_URL ?? null, opts.clock));
@@ -142,5 +203,12 @@ export function createApp(config: Config, opts: AppOptions = {}) {
     app.get('*', serveStatic({ root, path: 'index.html' }));
   }
 
-  return Object.assign(app, { db, engine, notifier, webhooks });
+  app.onError((err, c) => {
+    if ('getResponse' in err && typeof err.getResponse === 'function') return err.getResponse() as Response;
+    log.error({ err, method: c.req.method, path: safePath(c.req.path) }, 'unhandled error');
+    metrics.inc('todontist_errors_total', {}, 1, 'Unhandled server errors');
+    return c.json({ error: 'Something went wrong on the server' }, 500);
+  });
+
+  return Object.assign(app, { db, engine, notifier, webhooks, metrics });
 }

@@ -261,7 +261,7 @@ export const commandArgSchemas = {
   // ── Settings & views ────────────────────────────────────────────────────
   settings_update: settingsPatchSchema,
   view_options_set: z
-    .object({ viewKey: z.string().min(1).max(300), options: z.record(z.unknown()) })
+    .object({ viewKey: z.string().min(1).max(300), options: z.record(z.string(), z.unknown()) })
     .strict(),
   view_options_delete: z.object({ viewKey: z.string().min(1).max(300) }).strict(),
 } as const;
@@ -283,5 +283,5 @@ export const commandEnvelopeSchema = z.object({
   type: z.string(),
   uuid: z.string().min(1).max(128),
   tempId: z.string().min(1).max(128).optional(),
-  args: z.record(z.unknown()).default({}),
+  args: z.record(z.string(), z.unknown()).default({}),
 });

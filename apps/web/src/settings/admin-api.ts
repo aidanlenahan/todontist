@@ -15,7 +15,7 @@ export interface Backup {
   name: string;
   size: number;
   createdAt: string;
-  kind: 'daily' | 'manual' | 'before-restore' | 'before-wipe';
+  kind: 'daily' | 'manual' | 'before-restore' | 'before-wipe' | 'before-upgrade';
 }
 
 const json = (method: string, body?: unknown): RequestInit => ({

@@ -5,7 +5,10 @@ import './styles.css';
 import { registerServiceWorker } from './pwa.js';
 import { handleEntryPoint } from './share.js';
 import { applyCachedTheme } from './theme.js';
+import { installErrorReporting } from './errors.js';
+import { ErrorBoundary } from './ui/ErrorBoundary.js';
 
+installErrorReporting();
 applyCachedTheme();
 // Home-screen shortcut or share sheet: open Quick Add (before the router reads the URL).
 handleEntryPoint();
@@ -15,7 +18,9 @@ if (!root) throw new Error('#root missing');
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );
 

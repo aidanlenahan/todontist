@@ -1,3 +1,5 @@
+import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import path from 'node:path';
 import Database from 'better-sqlite3';
 import { DEFAULT_SETTINGS } from '@todontist/sync';
 import { keyAfter, ulid } from '@todontist/core';
@@ -11,12 +13,40 @@ export function openDatabase(file: string): DB {
   db.pragma('synchronous = NORMAL');
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
+  if (file !== ':memory:') backupBeforeUpgrade(db, path.join(path.dirname(file), 'backups'));
   migrate(db);
   return db;
 }
 
+/**
+ * Before a new version changes the database's structure, keep a copy of it as it was
+ * (Settings › Backups lists it as "Before an upgrade"). Nothing happens on a fresh database.
+ */
+export function backupBeforeUpgrade(db: DB, dir: string, now = new Date()): string | null {
+  const current = db.pragma('user_version', { simple: true }) as number;
+  if (current === 0 || current >= MIGRATIONS.length) return null;
+  mkdirSync(dir, { recursive: true });
+  const stamp = now.toISOString().slice(0, 19).replace(/:/g, '-');
+  const file = path.join(dir, `todontist-${stamp}-v${current}-before-upgrade.db`);
+  // VACUUM INTO writes a consistent, compact copy synchronously (we're still starting up).
+  db.prepare('VACUUM INTO ?').run(`${file}.partial`);
+  renameSync(`${file}.partial`, file);
+  const olds = readdirSync(dir)
+    .filter((f) => f.endsWith('-before-upgrade.db'))
+    .sort();
+  for (const old of olds.slice(0, Math.max(0, olds.length - 5))) rmSync(path.join(dir, old));
+  return file;
+}
+
 export function migrate(db: DB): void {
   const current = db.pragma('user_version', { simple: true }) as number;
+  if (current > MIGRATIONS.length) {
+    // An older release on a database a newer one upgraded: it would misread or damage the data.
+    throw new Error(
+      `This database was upgraded by a newer Todontist (schema ${current}, this version knows ${MIGRATIONS.length}). ` +
+        'Run the newer version, or restore a "before-upgrade" backup from data/backups.',
+    );
+  }
   for (let v = current; v < MIGRATIONS.length; v++) {
     db.transaction(() => {
       db.exec(MIGRATIONS[v]!);

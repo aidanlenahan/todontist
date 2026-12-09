@@ -17,7 +17,7 @@ export interface BackupInfo {
   name: string;
   size: number;
   createdAt: string;
-  kind: 'daily' | 'manual' | 'before-restore' | 'before-wipe';
+  kind: 'daily' | 'manual' | 'before-restore' | 'before-wipe' | 'before-upgrade';
 }
 
 export function listBackups(dir: string): BackupInfo[] {
@@ -32,7 +32,9 @@ export function listBackups(dir: string): BackupInfo[] {
           ? 'before-restore'
           : name.endsWith('-before-wipe.db')
             ? 'before-wipe'
-            : 'manual';
+            : name.endsWith('-before-upgrade.db')
+              ? 'before-upgrade'
+              : 'manual';
       return { name, size: st.size, createdAt: st.mtime.toISOString(), kind };
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -51,7 +53,8 @@ export async function takeBackup(
   const file = path.join(dir, name);
   await db.backup(`${file}.partial`);
   renameSync(`${file}.partial`, file);
-  const others = listBackups(dir).filter((b) => b.kind !== 'daily');
+  // Upgrade copies rotate on their own (see backupBeforeUpgrade).
+  const others = listBackups(dir).filter((b) => b.kind !== 'daily' && b.kind !== 'before-upgrade');
   for (const old of others.slice(KEEP_OTHER)) rmSync(path.join(dir, old.name));
   return name;
 }
@@ -66,6 +69,7 @@ const KEEP_TABLES = new Set([
   'notifications',
   'feed_tokens',
   'webhooks',
+  'client_errors',
 ]);
 
 function dataTables(db: DB): string[] {

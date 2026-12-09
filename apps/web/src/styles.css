@@ -4932,3 +4932,54 @@ label.btn {
   margin: 6px 0 0;
   padding-left: 18px;
 }
+
+/* Crash screen (ErrorBoundary) */
+.crash {
+  max-width: 420px;
+  margin: 18vh auto 0;
+  padding: 0 24px;
+  text-align: center;
+}
+.crash h1 {
+  font-size: 1.3rem;
+  margin-bottom: 8px;
+}
+.crash p {
+  color: var(--fg-2);
+  margin-bottom: 20px;
+}
+
+/* Settings › About: error reports */
+.error-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.error-list li {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+.error-list .err-msg {
+  font-family: var(--mono, ui-monospace, monospace);
+  word-break: break-word;
+}
+.error-list .err-meta {
+  color: var(--fg-2);
+  font-size: 0.78rem;
+  margin-top: 2px;
+}
+.error-list details pre {
+  white-space: pre-wrap;
+  font-size: 0.72rem;
+  max-height: 200px;
+  overflow: auto;
+  margin: 6px 0 0;
+}
+
+.show-more {
+  list-style: none;
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 24px;
+}

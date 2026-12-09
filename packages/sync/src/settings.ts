@@ -59,22 +59,33 @@ const scalarShape = {
 
 export const settingsSchema = z.object({
   ...scalarShape,
-  notifications: z.object(notificationsShape).default({}),
-  sidebar: z.object(sidebarShape).default({}),
-  quickAdd: z.object(quickAddShape).default({}),
+  notifications: z.object(notificationsShape).prefault({}),
+  sidebar: z.object(sidebarShape).prefault({}),
+  quickAdd: z.object(quickAddShape).prefault({}),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const DEFAULT_SETTINGS: Settings = settingsSchema.parse({});
 
+/**
+ * The same fields without their defaults. A patch must leave out what it doesn't change (zod fills
+ * defaults even inside optional fields, which would reset every other setting).
+ */
+type NoDefaults<T> = { [K in keyof T]: T[K] extends z.ZodDefault<infer I> ? I : T[K] };
+function withoutDefaults<T extends Record<string, z.ZodType>>(shape: T): NoDefaults<T> {
+  return Object.fromEntries(
+    Object.entries(shape).map(([k, v]) => [k, v instanceof z.ZodDefault ? v.unwrap() : v]),
+  ) as NoDefaults<T>;
+}
+
 /** settings_update args: any subset; nested groups are merged key by key. */
 export const settingsPatchSchema = z
   .object({
-    ...scalarShape,
-    notifications: z.object(notificationsShape).partial().strict(),
-    sidebar: z.object(sidebarShape).partial().strict(),
-    quickAdd: z.object(quickAddShape).partial().strict(),
+    ...withoutDefaults(scalarShape),
+    notifications: z.object(withoutDefaults(notificationsShape)).partial().strict(),
+    sidebar: z.object(withoutDefaults(sidebarShape)).partial().strict(),
+    quickAdd: z.object(withoutDefaults(quickAddShape)).partial().strict(),
   })
   .partial()
   .strict();

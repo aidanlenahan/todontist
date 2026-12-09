@@ -28,15 +28,25 @@ const BOOL_COLUMNS = new Set([
 ]);
 
 const toSnake = (k: string) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
-const toCamel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+const camelNames = new Map<string, string>();
+/** Column → property name, memoised (full syncs convert the same few names thousands of times). */
+const toCamel = (k: string) => {
+  let c = camelNames.get(k);
+  if (c === undefined) {
+    c = k.replace(/_([a-z])/g, (_, ch: string) => ch.toUpperCase());
+    camelNames.set(k, c);
+  }
+  return c;
+};
 
 type Row = Record<string, unknown>;
 
 export function rowToObject<T>(table: Table, row: Row): T {
   const json = JSON_COLUMNS[table];
   const out: Row = {};
-  for (const [k, v] of Object.entries(row)) {
+  for (const k in row) {
     if (k === 'seq') continue;
+    const v = row[k];
     if (json.includes(k)) out[toCamel(k)] = v == null ? null : JSON.parse(v as string);
     else if (BOOL_COLUMNS.has(k)) out[toCamel(k)] = v === 1;
     else out[toCamel(k)] = v;

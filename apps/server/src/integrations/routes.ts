@@ -1,3 +1,4 @@
+import { log } from '../log.js';
 /** HTTP routes for integrations: feed and email-in links, webhooks, inbound email, the iCal feed. */
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -53,7 +54,7 @@ export function integrationRoutes(
           ? c.json({ taskId: r.taskId, projectId: r.projectId })
           : c.json({ error: r.error }, r.status);
       } catch (e) {
-        console.error('inbound email failed', e);
+        log.error({ err: e }, 'inbound email failed');
         return c.json({ error: 'Could not read the message' }, 422);
       }
     },

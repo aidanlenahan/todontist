@@ -26,6 +26,39 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  e2e:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @todontist/e2e exec playwright install --with-deps chromium
+      - name: Start a throwaway server
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-data"
+          cd apps/server
+          DATA_DIR="$RUNNER_TEMP/e2e-data" PORT=3100 HOST=127.0.0.1 AUTH_MODE=dev STATIC_DIR=../web/dist LOG_LEVEL=warn \
+            nohup node dist/index.js > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 50); do curl -fs http://127.0.0.1:3100/healthz && break; sleep 0.2; done
+      - run: pnpm --filter @todontist/e2e test
+        env:
+          CI: 'true'
+          E2E_BASE_URL: http://127.0.0.1:3100
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            ${{ runner.temp }}/server.log
+
   image:
     needs: check
     runs-on: ubuntu-latest

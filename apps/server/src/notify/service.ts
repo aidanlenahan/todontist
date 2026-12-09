@@ -1,3 +1,4 @@
+import { log } from '../log.js';
 /**
  * The notifier: every 30 s it turns due reminders and digests into rows of `notifications`
  * (one per key, so nothing rings twice), then delivers pending rows over the enabled channels.
@@ -87,7 +88,7 @@ export class Notifier {
     private readonly engine: SyncEngine,
     readonly channels: Channels,
     private readonly clock: () => number = Date.now,
-    private readonly onError: (e: unknown) => void = (e) => console.error('notifier', e),
+    private readonly onError: (e: unknown) => void = (e) => log.error({ err: e }, 'notifier'),
   ) {}
 
   get ownerId(): string {

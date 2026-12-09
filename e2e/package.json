@@ -1,0 +1,16 @@
+{
+  "name": "@todontist/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "End-to-end browser tests (Playwright). Run with ./run.sh; see README.md.",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "@types/node": "^22.10.0"
+  }
+}

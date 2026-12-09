@@ -1,3 +1,4 @@
+import { log } from '../log.js';
 import {
   commandArgSchemas,
   commandEnvelopeSchema,
@@ -142,7 +143,7 @@ export class SyncEngine {
       return 'ok';
     } catch (e) {
       if (e instanceof SyncError) return e.toJSON();
-      console.error(`sync command ${cmd.type} failed`, e);
+      log.error({ err: e, command: cmd.type }, 'sync command failed');
       return { errorTag: 'INTERNAL_ERROR', error: 'Internal error', httpCode: 500 };
     }
   }

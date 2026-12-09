@@ -15,6 +15,9 @@ COPY packages/sync/package.json packages/sync/
 COPY packages/client/package.json packages/client/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 COPY . .
+# The web app shows its version in Settings › About and in error reports.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 RUN pnpm build
 # Production-only node_modules for the server
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \

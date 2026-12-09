@@ -303,4 +303,21 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (owner_id, source, kind, source_id)
   );
   `,
+  /* 6: error reports from browsers (newest 200 kept) */ `
+  CREATE TABLE client_errors (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id TEXT NOT NULL,
+    at TEXT NOT NULL,
+    message TEXT NOT NULL,
+    stack TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    version TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    count INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX client_errors_owner ON client_errors(owner_id, id);
+  `,
+  /* 7: speed with many tasks — the end of a list (new task position) is one index lookup */ `
+  CREATE INDEX tasks_siblings ON tasks(project_id, section_id, parent_id, order_key);
+  `,
 ];
