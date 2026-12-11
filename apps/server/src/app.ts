@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -44,6 +44,18 @@ export interface AppOptions {
   /** Rate limits (tests pass their own) */
   limits?: Limits;
 }
+
+/** Files of the web build that are also served at the site root. */
+const ROOT_FILES = [
+  'sw.js',
+  'manifest.webmanifest',
+  'icon.svg',
+  'icon-192.png',
+  'icon-512.png',
+  'icon-maskable-512.png',
+  'apple-touch-icon.png',
+  'badge-96.png',
+];
 
 export function createApp(config: Config, opts: AppOptions = {}) {
   const db = opts.db ?? openDatabase(path.join(config.DATA_DIR, 'todontist.db'));
@@ -147,6 +159,9 @@ export function createApp(config: Config, opts: AppOptions = {}) {
       allowedEmails: config.ACCESS_ALLOWED_EMAILS,
       allowedServiceTokens: config.ACCESS_ALLOWED_SERVICE_TOKENS,
       publicPaths,
+      // Sign-in guards the app and its API. The rest (/, the marketing site) is public, matching
+      // the Cloudflare Access setup in docs/self-hosting.md; the server checks either way.
+      protectedPrefixes: ['/app', '/api'],
       verifyApiToken: (t) => verifyToken(db, t),
       ...opts.access,
     }),
@@ -195,12 +210,35 @@ export function createApp(config: Config, opts: AppOptions = {}) {
   app.route('/api/v1', api);
   app.route('/', icalRoutes(db, ownerId, config.APP_URL ?? null, opts.clock));
 
-  // Static web app with SPA fallback (only when a build is present).
+  // Hashed build files never change; pages, the manifest and the service worker must be re-checked.
+  app.use('*', async (c, next) => {
+    await next();
+    if (c.req.method !== 'GET' || c.req.path.startsWith('/api/') || c.res.headers.has('cache-control'))
+      return;
+    const immutable = /\/assets\/[^/]+-[\w-]{8,}\.\w+$/.test(c.req.path) && c.res.status === 200;
+    c.res.headers.set('cache-control', immutable ? 'public, max-age=31536000, immutable' : 'no-cache');
+  });
+
+  // The web app under /app/ with SPA fallback (only when a build is present).
   const staticDir = path.resolve(config.STATIC_DIR);
   if (existsSync(path.join(staticDir, 'index.html'))) {
     const root = path.relative(process.cwd(), staticDir) || '.';
+    // At the root on purpose: the service worker's scope is / (installed apps and push
+    // subscriptions were set up there), and the manifest and notifications use these icons.
+    for (const file of ROOT_FILES) app.get(`/${file}`, serveStatic({ root, path: file }));
+    app.get('/app', serveStatic({ root, path: 'index.html' }));
+    app.use('/app/*', serveStatic({ root, rewriteRequestPath: (p) => p.replace(/^\/app/, '') }));
+    app.get('/app/*', serveStatic({ root, path: 'index.html' }));
+  }
+
+  // The public marketing site at /.
+  const siteDir = path.resolve(config.SITE_DIR);
+  if (existsSync(path.join(siteDir, 'index.html'))) {
+    const root = path.relative(process.cwd(), siteDir) || '.';
+    const notFoundFile = path.join(siteDir, '404.html');
+    const notFound = existsSync(notFoundFile) ? readFileSync(notFoundFile, 'utf8') : 'Not found';
     app.use('*', serveStatic({ root }));
-    app.get('*', serveStatic({ root, path: 'index.html' }));
+    app.get('*', (c, next) => (c.req.path.startsWith('/api/') ? next() : c.html(notFound, 404)));
   }
 
   app.onError((err, c) => {

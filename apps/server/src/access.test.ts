@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload, type KeyLike } from 'jose';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createApp } from './app.js';
@@ -35,7 +35,7 @@ function sign(
     .sign(opts.key ?? privateKey);
 }
 
-function app() {
+function app(dirs: { STATIC_DIR?: string; SITE_DIR?: string } = {}) {
   const config = loadConfig({
     AUTH_MODE: 'access',
     ACCESS_TEAM_DOMAIN: TEAM,
@@ -43,7 +43,9 @@ function app() {
     ACCESS_ALLOWED_EMAILS: 'Me@Example.com',
     ACCESS_ALLOWED_SERVICE_TOKENS: 'svc-client-id.access',
     STATIC_DIR: '/nonexistent',
+    SITE_DIR: '/nonexistent',
     DATA_DIR: mkdtempSync(path.join(tmpdir(), 'todontist-test-')),
+    ...dirs,
   });
   return createApp(config, { access: { jwks }, db: openDatabase(':memory:') });
 }
@@ -107,5 +109,52 @@ describe('config', () => {
   it('parses comma-separated lists', () => {
     const c = loadConfig({ AUTH_MODE: 'dev', ACCESS_ALLOWED_EMAILS: ' a@x.com, b@y.com ,' });
     expect(c.ACCESS_ALLOWED_EMAILS).toEqual(['a@x.com', 'b@y.com']);
+  });
+});
+
+describe('public site, private app', () => {
+  function withBuilds() {
+    const web = mkdtempSync(path.join(tmpdir(), 'todontist-web-'));
+    mkdirSync(path.join(web, 'assets'));
+    writeFileSync(path.join(web, 'index.html'), '<title>app shell</title>');
+    writeFileSync(path.join(web, 'assets', 'index-AbCd1234.js'), 'console.log(1)');
+    writeFileSync(path.join(web, 'sw.js'), '/* sw */');
+    writeFileSync(path.join(web, 'icon-192.png'), 'png');
+    const site = mkdtempSync(path.join(tmpdir(), 'todontist-site-'));
+    writeFileSync(path.join(site, 'index.html'), '<title>marketing</title>');
+    writeFileSync(path.join(site, '404.html'), '<title>not found</title>');
+    return app({ STATIC_DIR: web, SITE_DIR: site });
+  }
+
+  it('serves the marketing site and the service worker to anyone', async () => {
+    const a = withBuilds();
+    const home = await a.request('/');
+    expect(home.status).toBe(200);
+    expect(await home.text()).toContain('marketing');
+    const sw = await a.request('/sw.js');
+    expect(sw.status).toBe(200);
+    expect(sw.headers.get('cache-control')).toBe('no-cache');
+    expect((await a.request('/icon-192.png')).status).toBe(200);
+    const missing = await a.request('/nope');
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).toContain('not found');
+  });
+
+  it('needs a sign-in for the app and the API', async () => {
+    const a = withBuilds();
+    for (const p of ['/app', '/app/', '/app/today', '/app/assets/index-AbCd1234.js', '/api/v1/me'])
+      expect((await a.request(p)).status, p).toBe(401);
+    // Not fooled by look-alike paths.
+    expect((await a.request('/application')).status).toBe(404);
+  });
+
+  it('serves the app shell under /app once signed in', async () => {
+    const a = withBuilds();
+    const headers = { 'cf-access-jwt-assertion': await sign({ email: 'me@example.com' }) };
+    const shell = await a.request('/app/today', { headers });
+    expect(shell.status).toBe(200);
+    expect(await shell.text()).toContain('app shell');
+    const js = await a.request('/app/assets/index-AbCd1234.js', { headers });
+    expect(js.headers.get('cache-control')).toContain('immutable');
   });
 });

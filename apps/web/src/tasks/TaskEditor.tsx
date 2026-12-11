@@ -86,7 +86,8 @@ export function TaskEditor({
   /** Clear and stay open after submitting (adding several tasks in a row). */
   keepOpen?: boolean;
   autoFocus?: boolean;
-  footerStart?: ReactNode;
+  /** Left side of the footer; a function gets the live parse (e.g. to show a typed #Project). */
+  footerStart?: ReactNode | ((parsed: QuickAddResult) => ReactNode);
   /** Pasting several lines: add one task per line. */
   onPasteLines?: (lines: string[]) => void;
   /** Pasting files: add a task per file with the file attached. */
@@ -390,7 +391,9 @@ export function TaskEditor({
         onFiles={allowAttachments ? setFiles : undefined}
       />
       <div className="editor-foot">
-        <div className="editor-foot-start">{footerStart}</div>
+        <div className="editor-foot-start">
+          {typeof footerStart === 'function' ? footerStart(parsed) : footerStart}
+        </div>
         <button type="button" className="btn" onClick={onCancel}>
           Cancel
         </button>

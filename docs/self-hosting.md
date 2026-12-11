@@ -6,7 +6,18 @@ phone / desktop ──HTTPS──▶ Cloudflare edge ──Access login (Google 
 ```
 
 Nothing listens on the LXC's public interfaces; `cloudflared` dials out to Cloudflare.
-The app also verifies the Access JWT on every request, so it stays closed if the tunnel is ever misrouted.
+
+The host serves two things:
+
+| Path                  | What                                  | Who can open it          |
+| --------------------- | ------------------------------------- | ------------------------ |
+| `/app`, `/app/*`      | the web app                           | signed in through Access |
+| `/api/*`              | the app's API                         | signed in (or a token)   |
+| everything else (`/`) | the public site in `apps/site/public` | anyone                   |
+
+The app also verifies the Access JWT on every `/app` and `/api` request, so they stay closed if the
+tunnel or the Access setup is ever wrong. The service worker stays at `/sw.js` (scope `/`) so installs
+and push subscriptions made before the move keep working; it only serves the app shell under `/app`.
 
 ## 1. Create the LXC (Proxmox host shell)
 
@@ -44,7 +55,9 @@ Zero Trust dashboard › **Networks › Tunnels › Create a tunnel** › _Cloud
 
 Zero Trust › **Access › Applications › Add › Self-hosted**:
 
-- Name `Todontist`, domain `todont.alenahan.net` (whole host).
+- Name `Todontist`, with two destinations: `todont.alenahan.net/app` and `todont.alenahan.net/api`.
+  Don't add the whole host: the site at `/` is meant to be public. (Older setups protected the whole
+  host; that still works, it just hides the site behind the login.)
 - **Session duration**: long (e.g. 1 month) so the installed PWA isn't sent back to the login page often.
 - **Identity providers**: enable your existing Google, GitHub and One-time PIN presets.
 - **Policy** `Owner` → Action _Allow_ → Include _Emails_: every address your three logins resolve to.
@@ -75,7 +88,8 @@ docker compose ps        # app should be "healthy", cloudflared "running"
 docker compose logs -f
 ```
 
-Open `https://todont.alenahan.net`: you should get the Access login, then see "Signed in as …".
+Open `https://todont.alenahan.net`: you should see the site. **Open the app** (`/app/`) should send
+you to the Access login, then show your tasks.
 
 Update with a versioned release (keeps the 5 newest images so you can roll back):
 

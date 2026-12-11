@@ -1,5 +1,6 @@
 /** Quick Add (Q, the + button, the mobile FAB). */
 import type { NewCommand } from '@todontist/client';
+import type { QuickAddResult } from '@todontist/core';
 import { run, state } from '../actions.js';
 import { useData } from '../data.js';
 import { colorHex } from '../format.js';
@@ -21,7 +22,7 @@ export function QuickAddModal() {
         initialText={quickAdd.defaults?.text}
         initialDescription={quickAdd.defaults?.description}
         placeholder="e.g. Water the plants every sat 9am #Home p2"
-        footerStart={<Place defaults={quickAdd.defaults} />}
+        footerStart={(parsed) => <Place defaults={quickAdd.defaults} parsed={parsed} />}
         onCancel={closeQuickAdd}
         allowAttachments
         onSubmit={({ parsed, description, files }) => {
@@ -100,13 +101,26 @@ export function addLines(lines: string[], defaults?: QuickAddDefaults): void {
   run(cmds, { toast: `${lines.length} tasks added` });
 }
 
-function Place({ defaults }: { defaults?: QuickAddDefaults }) {
+function Place({ defaults, parsed }: { defaults?: QuickAddDefaults; parsed?: QuickAddResult }) {
   const { state: s } = useData();
-  const p = defaults?.projectId
-    ? s.projects[defaults.projectId]
-    : Object.values(s.projects).find((x) => x.isInbox);
+  // A typed #Project (or /Section) wins over where Quick Add was opened.
+  const typed = parsed?.project;
+  if (typed && !typed.id) {
+    return (
+      <span className="editor-place">
+        <span className="dot" />
+        {typed.name} (new)
+      </span>
+    );
+  }
+  const p = typed?.id
+    ? s.projects[typed.id]
+    : defaults?.projectId
+      ? s.projects[defaults.projectId]
+      : Object.values(s.projects).find((x) => x.isInbox);
   if (!p) return null;
-  const sec = defaults?.sectionId ? s.sections[defaults.sectionId] : null;
+  const typedSection = parsed?.section?.id ? s.sections[parsed.section.id] : null;
+  const sec = typedSection ?? (!typed && defaults?.sectionId ? s.sections[defaults.sectionId] : null);
   return (
     <span className="editor-place">
       {p.isInbox ? (

@@ -17,7 +17,7 @@ if (( build )); then (cd "$root" && pnpm build >/dev/null); fi
 data="$(mktemp -d "${TMPDIR:-/tmp}/todontist-e2e-XXXXXX")"
 (
   cd "$root/apps/server"
-  DATA_DIR="$data" PORT="$port" HOST=127.0.0.1 AUTH_MODE=dev STATIC_DIR="$root/apps/web/dist" LOG_LEVEL=warn \
+  DATA_DIR="$data" PORT="$port" HOST=127.0.0.1 AUTH_MODE=dev STATIC_DIR="$root/apps/web/dist" SITE_DIR="$root/apps/site/public" LOG_LEVEL=warn \
     exec node dist/index.js
 ) >"$data/server.log" 2>&1 &
 server=$!
@@ -38,7 +38,7 @@ docker run --rm --network host --ipc host \
   -v "$root:$root" -w "$root/e2e" \
   -e E2E_BASE_URL="http://127.0.0.1:$port" -e CI="${CI:-}" \
   mcr.microsoft.com/playwright:v1.49.1-noble \
-  npx playwright test "${projects[@]}" "$@" || status=$?
+  npx playwright test "$@" "${projects[@]}" || status=$?
 
 if (( status )); then
   echo "Server log: $data/server.log"

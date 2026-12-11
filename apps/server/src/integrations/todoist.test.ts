@@ -72,13 +72,16 @@ function setup() {
     const auth = (init?.headers as Record<string, string>)?.authorization;
     if (auth !== 'Bearer good-token-123') return new Response('no', { status: 401 });
     if (url.endsWith('/sync')) return Response.json(SYNC);
-    if (url.includes('/tasks/completed/by_completion_date'))
+    if (url.includes('/tasks/completed/by_completion_date')) {
+      // one completed task, returned by whichever history window contains it (no dependence on today)
+      const params = new URL(url).searchParams;
+      const at = '2026-12-01T12:00:00Z';
+      const inWindow = `${params.get('since')}Z` <= at && at < `${params.get('until')}Z`;
       return Response.json({
-        items: url.includes('until=2026-12-09')
-          ? [{ task_id: 'old1', content: 'Old done', project_id: 'p1', completed_at: '2026-12-01T12:00:00Z' }]
-          : [],
+        items: inWindow ? [{ task_id: 'old1', content: 'Old done', project_id: 'p1', completed_at: at }] : [],
         next_cursor: null,
       });
+    }
     if (url.startsWith('https://files.todoist.com/')) return new Response('hello');
     return new Response('?', { status: 404 });
   }) as unknown as typeof fetch;

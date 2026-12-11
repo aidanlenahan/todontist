@@ -17,6 +17,8 @@ const schema = z
     HOST: z.string().default('0.0.0.0'),
     DATA_DIR: z.string().default('./data'),
     STATIC_DIR: z.string().default('../web/dist'),
+    /** The public marketing site served at / (the app itself is under /app/). */
+    SITE_DIR: z.string().default('../site/public'),
     /** "access" verifies Cloudflare Access JWTs; "dev" trusts everyone (local development only). */
     AUTH_MODE: z.enum(['access', 'dev']).default('access'),
     /** e.g. "yourteam.cloudflareaccess.com" */

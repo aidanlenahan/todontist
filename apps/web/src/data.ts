@@ -78,5 +78,7 @@ export function useNow(everyMs = 60_000): Date {
  * worker let this navigation through to the network instead of answering from its cache.
  */
 export function signInAgain(): void {
-  location.assign(`/?reauth=${Date.now()}`);
+  location.assign(
+    `${location.pathname.startsWith('/app') ? location.pathname : '/app/'}?reauth=${Date.now()}`,
+  );
 }

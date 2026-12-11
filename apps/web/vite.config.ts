@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // The app lives under /app/ (the marketing site is at /). The service worker is still served
+  // at /sw.js (scope /) so installed apps and push subscriptions keep working.
+  base: '/app/',
   define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION || 'dev') },
   plugins: [
     react(),
@@ -16,6 +19,8 @@ export default defineConfig({
       injectManifest: {
         rollupFormat: 'iife',
         globPatterns: ['**/*.{js,css,html,svg,webmanifest}'],
+        // Entries are relative to the build; the worker runs from /sw.js, so prefix them.
+        modifyURLPrefix: { '': '/app/' },
         // Unminified profiling builds are bigger than the 2 MiB default.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },

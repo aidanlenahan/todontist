@@ -29,12 +29,14 @@ ENV NODE_ENV=production \
     APP_VERSION=$APP_VERSION \
     PORT=3000 \
     DATA_DIR=/data \
-    STATIC_DIR=/app/public
+    STATIC_DIR=/app/public \
+    SITE_DIR=/app/site
 WORKDIR /app
 COPY --from=build /out/server/node_modules ./node_modules
 COPY --from=build /out/server/package.json ./package.json
 COPY --from=build /repo/apps/server/dist ./dist
 COPY --from=build /repo/apps/web/dist ./public
+COPY --from=build /repo/apps/site/public ./site
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]

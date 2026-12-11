@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Todontist · a calm to-do list on your own server</title>
+    <meta
+      name="description"
+      content="Type tasks the way you think. Todontist works offline, reminds you on every device, and keeps your data on a server you own."
+    />
+    <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#161817" media="(prefers-color-scheme: dark)" />
+    <meta property="og:title" content="Todontist" />
+    <meta property="og:description" content="A calm, fast to-do list that lives on your own server." />
+    <meta property="og:image" content="/site/shots/today-light.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/site/site.css" />
+  </head>
+  <body>
+    <header class="top">
+      <nav class="wrap nav" aria-label="Main">
+        <a class="brand" href="/" aria-label="Todontist home">
+          <img src="/icon.svg" alt="" width="28" height="28" />
+          <span>Todontist</span>
+        </a>
+        <div class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#views">Views</a>
+          <a href="#private">Private</a>
+        </div>
+        <a class="btn btn-primary nav-cta" href="/app/">Open the app</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero wrap">
+        <p class="eyebrow">Tasks, projects and reminders</p>
+        <h1>A calm to-do list<br />that lives on your own server.</h1>
+        <p class="lede">
+          Type tasks the way you think: <em>“Call the landlord tomorrow 1:30pm #Home p2”</em>. Todontist sorts
+          out the rest, works without a connection, and reminds you on every device.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg" href="/app/">Open the app</a>
+          <a class="btn btn-lg" href="#features">See what it does</a>
+        </div>
+
+        <div class="hero-art">
+          <figure class="frame frame-desktop">
+            <picture>
+              <source srcset="/site/shots/today-dark.jpg" media="(prefers-color-scheme: dark)" />
+              <img
+                src="/site/shots/today-light.jpg"
+                alt="The Today view: overdue and today's tasks with times, labels and projects"
+                width="2560"
+                height="1600"
+                fetchpriority="high"
+              />
+            </picture>
+          </figure>
+          <figure class="frame frame-phone">
+            <picture>
+              <source srcset="/site/shots/phone-dark.jpg" media="(prefers-color-scheme: dark)" />
+              <img
+                src="/site/shots/phone-light.jpg"
+                alt="Today on a phone, with the add button and bottom navigation"
+                width="780"
+                height="1688"
+              />
+            </picture>
+          </figure>
+        </div>
+      </section>
+
+      <section class="split wrap" id="features">
+        <div class="split-text">
+          <p class="eyebrow">Quick Add</p>
+          <h2>Write it down before it slips away.</h2>
+          <p>
+            One line holds everything. Dates, repeats, projects, labels, priorities, reminders and durations
+            are picked out as you type, and anything it guessed wrong is one click from plain text again.
+          </p>
+          <ul class="syntax" aria-label="Quick Add examples">
+            <li><code class="t-date">next tue 9am</code> when</li>
+            <li><code class="t-date">every mon, fri at 7am</code> repeats</li>
+            <li><code class="t-proj">#Home</code> project</li>
+            <li><code class="t-label">%calls</code> label</li>
+            <li><code class="t-prio">p1</code> priority</li>
+            <li><code class="t-rem">!1hb</code> remind me an hour before</li>
+            <li><code class="t-date">{jan 5}</code> deadline</li>
+            <li><code class="t-dur">for 45m</code> duration</li>
+          </ul>
+        </div>
+        <figure class="frame">
+          <picture>
+            <source srcset="/site/shots/quickadd-dark.jpg" media="(prefers-color-scheme: dark)" />
+            <img
+              src="/site/shots/quickadd-light.jpg"
+              alt="Quick Add highlighting a date, project, priority, label and reminder in one line"
+              width="2560"
+              height="1600"
+              loading="lazy"
+            />
+          </picture>
+        </figure>
+      </section>
+
+      <section class="features wrap" aria-label="Features">
+        <article class="card">
+          <h3>Repeats that make sense</h3>
+          <p>
+            “Every other Friday”, “every 3 months on the last day”, “every! 10 days” from when you finish. A
+            builder shows the next dates before you save.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Works offline</h3>
+          <p>
+            Install it on your phone and desktop. Everything you do is saved on the device first and syncs the
+            moment you're back online.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Reminders everywhere</h3>
+          <p>
+            Push notifications to every installed device, with ntfy and email as a backup. Snooze or complete
+            right from the notification.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Filters you can read</h3>
+          <p>
+            <code>today | overdue</code>, <code>#Work &amp; p1</code>, <code>next 7 days &amp; %errand</code>.
+            Save them, pin them, and they keep working when you rename things.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Keyboard first</h3>
+          <p>
+            <kbd>Q</kbd> to add, <kbd>Ctrl</kbd> <kbd>K</kbd> to go anywhere, <kbd>?</kbd> for the rest. Every
+            shortcut can be changed.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Goals, not guilt</h3>
+          <p>
+            Daily and weekly goals, a quiet chart of what you got done, and days off that count as days off.
+            No streaks to break.
+          </p>
+        </article>
+      </section>
+
+      <section class="views" id="views">
+        <div class="wrap">
+          <p class="eyebrow">Views</p>
+          <h2>List, board, calendar or table.</h2>
+          <p class="section-lede">
+            Each project picks its own layout. Drag tasks between sections, days and projects; group and sort
+            any view the way you like.
+          </p>
+        </div>
+        <figure class="frame frame-wide wrap">
+          <picture>
+            <source srcset="/site/shots/board-dark.jpg" media="(prefers-color-scheme: dark)" />
+            <img
+              src="/site/shots/board-light.jpg"
+              alt="A project as a board, with sections as columns"
+              width="3200"
+              height="1800"
+              loading="lazy"
+            />
+          </picture>
+        </figure>
+        <div class="wrap split split-rev">
+          <figure class="frame">
+            <picture>
+              <source srcset="/site/shots/upcoming-dark.jpg" media="(prefers-color-scheme: dark)" />
+              <img
+                src="/site/shots/upcoming-light.jpg"
+                alt="Upcoming: the days ahead with their tasks"
+                width="2560"
+                height="1600"
+                loading="lazy"
+              />
+            </picture>
+          </figure>
+          <div class="split-text">
+            <p class="eyebrow">Upcoming</p>
+            <h2>See the week before it arrives.</h2>
+            <p>
+              Upcoming lays out the days ahead, repeating tasks included. Drag something to another day; the
+              date picker shows how busy each day already is.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="private wrap" id="private">
+        <div class="private-head">
+          <p class="eyebrow">Private by design</p>
+          <h2>Your list, on your machine.</h2>
+        </div>
+        <div class="private-grid">
+          <div>
+            <h3>Self-hosted</h3>
+            <p>One small container and a SQLite file. Nothing is sent anywhere you didn't set up.</p>
+          </div>
+          <div>
+            <h3>Behind a sign-in</h3>
+            <p>Only the people you allow can open the app. This page is the only public part.</p>
+          </div>
+          <div>
+            <h3>Backed up</h3>
+            <p>Daily backups, a copy before every upgrade, and a one-click restore.</p>
+          </div>
+          <div>
+            <h3>Yours to take</h3>
+            <p>
+              Export everything as JSON or CSV, subscribe from any calendar app, email tasks in, or script it
+              with the API and webhooks.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="closing wrap">
+        <h2>Less to remember.</h2>
+        <a class="btn btn-primary btn-lg" href="/app/">Open the app</a>
+      </section>
+    </main>
+
+    <footer class="foot wrap">
+      <span class="brand brand-sm"><img src="/icon.svg" alt="" width="20" height="20" />Todontist</span>
+      <span>A personal, self-hosted task manager.</span>
+      <a href="/app/">Sign in</a>
+    </footer>
+  </body>
+</html>

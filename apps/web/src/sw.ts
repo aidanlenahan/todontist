@@ -29,9 +29,11 @@ clientsClaim();
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
-// App routes open the cached shell, except API calls, uploads and the Access re-auth navigation.
+// App routes open the cached shell, except the Access re-auth navigation.
 registerRoute(
-  new NavigationRoute(createHandlerBoundToURL('/index.html'), {
+  new NavigationRoute(createHandlerBoundToURL('/app/index.html'), {
+    // Only the app's own pages: the marketing site at / always comes from the network.
+    allowlist: [/^\/app(\/|$)/],
     denylist: [/^\/api\//, /^\/cdn-cgi\//, /[?&]reauth=/],
   }),
 );
