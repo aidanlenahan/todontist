@@ -442,6 +442,7 @@ interface Counts {
   comments: number;
   files: number;
   reminders: number;
+  completedTasks: number;
   completed: number;
 }
 interface Job {
@@ -455,6 +456,7 @@ interface Job {
     skipped: Counts;
     problems: string[];
     unparsedRepeats: string[];
+    historyFrom?: string | null;
   } | null;
 }
 
@@ -467,11 +469,12 @@ const COUNT_LABELS: [keyof Counts, string][] = [
   ['comments', 'comments'],
   ['files', 'files'],
   ['reminders', 'reminders'],
+  ['completedTasks', 'completed tasks'],
   ['completed', 'past completions'],
 ];
 
 const summary = (c: Counts) =>
-  COUNT_LABELS.filter(([k]) => c[k] > 0)
+  COUNT_LABELS.filter(([k]) => (c[k] ?? 0) > 0)
     .map(([k, l]) => `${c[k]} ${l}`)
     .join(', ') || 'nothing';
 
@@ -518,10 +521,11 @@ export function TodoistImport() {
     <div className="set-block">
       <p className="set-block-title">Import from Todoist</p>
       <p className="set-note">
-        Brings over your projects, sections, tasks (with sub-tasks, dates, repeats, deadlines and durations),
-        labels, filters, comments and their files, reminders, and up to a year of completed tasks for your
-        productivity history. Get your API token in Todoist under Settings › Integrations › Developer. It’s
-        used for this import only and not saved. Running it again only adds what’s new.
+        Brings over your projects (archived ones too), sections, tasks (with sub-tasks, dates, repeats,
+        deadlines and durations), labels, filters, comments and their files, reminders, and your completed
+        tasks since you opened your account, with their descriptions, comments and files. Get your API token
+        in Todoist under Settings › Integrations › Developer. It’s used for this import only and not saved.
+        Running it again only adds what’s new.
       </p>
       <form
         className="set-inline"
@@ -542,7 +546,7 @@ export function TodoistImport() {
       </form>
       <label className="set-check">
         <input type="checkbox" checked={completed} onChange={(e) => setCompleted(e.target.checked)} /> Include
-        a year of completed tasks (for productivity and karma)
+        completed tasks and their history (for productivity and karma; takes a few minutes)
       </label>
       <label className="set-check">
         <input type="checkbox" checked={attachments} onChange={(e) => setAttachments(e.target.checked)} />{' '}
@@ -579,6 +583,7 @@ export function TodoistImport() {
           <p>
             <strong>{r.dryRun ? 'Would add' : 'Added'}:</strong> {summary(r.added)}.
           </p>
+          {r.historyFrom && <p>Completed tasks checked back to {r.historyFrom.slice(0, 10)}.</p>}
           {Object.values(r.skipped).some((n) => n > 0) && (
             <p>Already imported (skipped): {summary(r.skipped)}.</p>
           )}

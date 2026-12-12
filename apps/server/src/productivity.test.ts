@@ -28,8 +28,16 @@ function setup(start: string) {
     now = Date.parse(iso);
   };
   const stats = async () => (await (await a.request('/api/v1/productivity')).json()) as Productivity;
+  const snapshot = (takenAt: string, data: Record<string, unknown>) =>
+    a.db
+      .prepare('INSERT INTO imported_stats (owner_id, source, taken_at, data) VALUES (?, ?, ?, ?)')
+      .run(a.engine.ownerId, 'todoist', takenAt, JSON.stringify(data));
   run('settings_update', { timezone: 'America/New_York', dailyGoal: 2, weeklyGoal: 3, daysOff: [6, 7] });
-  return { run, add, at, stats };
+  const get = async (url: string) => {
+    const r = await a.request(`/api/v1${url}`);
+    return { status: r.status, body: loose(await r.json()) };
+  };
+  return { run, add, at, stats, snapshot, get };
 }
 
 describe('productivity', () => {
@@ -75,6 +83,29 @@ describe('productivity', () => {
     expect((await stats()).karma!.trend.at(-1)).toMatchObject({ date: '2026-12-08', points: 34, change: 0 });
   });
 
+  it('starts from karma carried over from another app, counting only what comes after', async () => {
+    const { run, add, at, stats, snapshot } = setup('2026-12-05T15:00:00Z');
+    run('task_complete', { id: add('before the move') }); // already in the other app's number
+    snapshot('2026-12-06T12:00:00Z', {
+      karma: 10_587,
+      karmaHistory: [{ date: '2026-12-05', points: 10_541 }],
+      completedCount: 723,
+    });
+    at('2026-12-07T15:00:00Z');
+    run('task_complete', { id: add('after') }); // +1 add, +2 done
+    const p = await stats();
+    expect(p.karma!.points).toBe(10_590);
+    expect(p.karma!.carriedOver).toEqual({ source: 'todoist', points: 10_587, date: '2026-12-06' });
+    expect(p.karma!.level.name).toBe('Expert');
+    expect(p.karma!.trend.slice(-3)).toEqual([
+      { date: '2026-12-05', points: 10_541, change: 0 },
+      { date: '2026-12-06', points: 10_587, change: 46 },
+      { date: '2026-12-07', points: 10_590, change: 3 },
+    ]);
+    expect(p.karma!.trend[0]).toMatchObject({ points: 10_541, change: 0 }); // flat before the history starts
+    expect(p.imported[0]).toMatchObject({ source: 'todoist', completedCount: 723 });
+  });
+
   it('never goes below zero', async () => {
     const { add, stats } = setup('2026-12-07T15:00:00Z');
     add('late', { due: { date: '2026-11-01', string: 'nov 1' } });
@@ -96,5 +127,45 @@ describe('productivity', () => {
     const s = await stats();
     expect(s.karma).toBeNull();
     expect(s.today.dayOff).toBe(true);
+  });
+
+  it('karma page: series since the carry-over, totals by reason, recent days', async () => {
+    const { run, add, at, snapshot, get } = setup('2026-12-07T15:00:00Z');
+    snapshot('2026-12-06T12:00:00Z', { karma: 500, karmaHistory: [{ date: '2026-12-05', points: 490 }] });
+    run('task_complete', { id: add('a', { due: { date: '2026-12-07', string: 'today' } }) });
+    run('task_complete', { id: add('b') }); // daily goal (2) reached: +5
+    at('2026-12-08T15:00:00Z');
+    const { body: k } = await get('/karma');
+    // +2 adds, +4 done, +1 on time, +5 daily goal
+    expect(k.points).toBe(512);
+    expect(k.series.map((x: { points: number }) => x.points)).toEqual([490, 500, 512, 512]);
+    expect(k.totals.allTime).toMatchObject({ added: 2, completed: 4, onTime: 1, dailyGoal: 5, overdue: 0 });
+    expect(k.recent).toEqual([
+      { date: '2026-12-07', change: 12, byReason: { added: 2, completed: 4, onTime: 1, dailyGoal: 5 } },
+    ]);
+    expect(k.levels.length).toBeGreaterThan(3);
+  });
+
+  it('reports: completions by day, project, label, priority, weekday and hour, in the person’s zone', async () => {
+    const { run, add, at, get } = setup('2026-12-07T15:00:00Z'); // 10:00 in New York, a Monday
+    run('label_add', { name: 'calls' });
+    run('task_complete', {
+      id: add('a', { priority: 1, labels: ['calls'], due: { date: '2026-12-08', string: 'tomorrow' } }),
+    });
+    at('2026-12-09T03:30:00Z'); // still Dec 8, 22:30 in New York
+    run('task_complete', { id: add('b', { due: { date: '2026-12-07', string: 'dec 7' } }) });
+    const { body: r } = await get('/reports?from=2026-12-07&to=2026-12-08');
+    expect(r).toMatchObject({ completed: 2, added: 2, activeDays: 2, onTime: { withDate: 2, byDate: 1 } });
+    expect(r.perDay).toEqual([
+      { date: '2026-12-07', completed: 1, added: 1 },
+      { date: '2026-12-08', completed: 1, added: 1 },
+    ]);
+    expect(r.byLabel).toEqual([{ label: 'calls', total: 1 }]);
+    expect(r.byPriority).toEqual({ '1': 1, '2': 0, '3': 0, '4': 1 });
+    expect(r.byWeekday.slice(0, 2)).toEqual([1, 1]);
+    expect(r.byHour[10]).toBe(1);
+    expect(r.byHour[22]).toBe(1);
+    expect(r.byProject).toHaveLength(1);
+    expect((await get('/reports?from=2026-12-08&to=2026-12-07')).status).toBe(400);
   });
 });

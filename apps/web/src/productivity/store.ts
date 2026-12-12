@@ -25,8 +25,28 @@ export interface Productivity {
     points: number;
     level: { name: string; min: number; next: { name: string; min: number } | null };
     trend: { date: string; points: number; change: number }[];
+    /** Karma brought over from another app: the starting balance on that day. */
+    carriedOver?: { source: string; points: number; date: string } | null;
   } | null;
+  /** Snapshots of stats from apps you moved from. */
+  imported?: ImportedStats[];
 }
+
+export interface ImportedStats {
+  source: string;
+  takenAt: string;
+  karma?: number;
+  karmaHistory?: { date: string; points: number }[];
+  completedCount?: number;
+  dailyGoal?: number;
+  weeklyGoal?: number;
+  days?: { date: string; total: number }[];
+  weeks?: { from: string; to: string; total: number }[];
+}
+
+/** "todoist" → "Todoist" (snapshot sources are lower-case ids). */
+export const sourceName = (s: string) =>
+  s === 'todoist' ? 'Todoist' : s.charAt(0).toUpperCase() + s.slice(1);
 
 let current: Productivity | null = null;
 const listeners = new Set<() => void>();

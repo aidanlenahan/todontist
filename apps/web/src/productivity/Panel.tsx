@@ -11,7 +11,7 @@ import { Icon } from '../ui/icons.js';
 import { Popover, useAnchor } from '../ui/popover.js';
 import { showToast } from '../ui/toast.js';
 import { KarmaLine, pickSeries, Ring, StackedBars, type Column } from './charts.js';
-import { onCelebrate, useProductivity, type Productivity } from './store.js';
+import { onCelebrate, sourceName, useProductivity, type Productivity } from './store.js';
 
 const civil = (day: string) => ({ y: +day.slice(0, 4), m: +day.slice(5, 7), d: +day.slice(8, 10) });
 const weekdayOf = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
@@ -283,6 +283,13 @@ function Karma({
           <li>+1 for each task you add (up to 10 a day)</li>
           <li>+5 for reaching your daily goal on a working day, +20 for your weekly goal</li>
           <li>−2 for each task left 5 days past its date (paused on vacation)</li>
+          {k.carriedOver && (
+            <li>
+              Includes {k.carriedOver.points.toLocaleString()} carried over from{' '}
+              {sourceName(k.carriedOver.source)} on {longDate(civil(k.carriedOver.date), dateFormat)}; only
+              what happened after that is added
+            </li>
+          )}
         </ul>
       </details>
     </>

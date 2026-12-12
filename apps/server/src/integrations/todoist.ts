@@ -2,15 +2,18 @@
  * Import from Todoist with its official API (v1) and a personal API token (Todoist › Settings ›
  * Integrations › Developer). Brings over labels, filters, projects (nested, favorites, view),
  * sections, tasks (sub-tasks, order, priority, labels, dates incl. repeating, deadlines, durations),
- * comments with their files, reminders, and up to a year of completion history (for productivity
- * and karma). A dry run reports what would happen without changing anything.
+ * comments with their files, reminders, archived projects (imported archived), and the whole completion
+ * history since the account was opened: completed tasks come over as completed tasks (with their
+ * description, sub-tasks, comments and files), and every completion counts for productivity and karma.
+ * A dry run reports what would happen without changing anything.
  *
  * Re-running is safe: every imported object is remembered in `import_map`, so it's skipped the
  * second time and only new things come over. The token is used for this run only and never stored.
  */
 import { randomUUID } from 'node:crypto';
-import { parseRecurrence, ulid } from '@todontist/core';
+import { keyAfter, parseRecurrence, ulid } from '@todontist/core';
 import type { DB } from '../db/database.js';
+import { Store } from '../db/store.js';
 import { storeUpload } from '../routes/uploads.js';
 import type { SyncEngine } from '../sync/engine.js';
 import { dateContextOf, loadSettings } from './ical.js';
@@ -19,7 +22,10 @@ const API = 'https://api.todoist.com/api/v1';
 const SOURCE = 'todoist';
 const MAX_FILE = 100 * 1024 * 1024;
 const MAX_FILES_TOTAL = 1024 * 1024 * 1024;
-const HISTORY_DAYS = 365;
+/** How far back completion history goes when Todoist doesn't say when the account was opened. */
+const HISTORY_DAYS = 20 * 365;
+/** Todoist's completed-tasks endpoint takes windows of at most three months. */
+const WINDOW_DAYS = 89;
 
 // ── Todoist shapes (only the fields we use) ────────────────────────────────
 
@@ -110,14 +116,11 @@ interface TReminder {
   due?: TDue | null;
   is_deleted?: boolean;
 }
-interface TCompleted {
+/** A completed task: the full task as it was, plus when it was completed. */
+interface TCompleted extends Omit<TItem, 'id'> {
   id?: string;
   task_id?: string;
-  content: string;
-  project_id: string;
-  section_id?: string | null;
   completed_at: string;
-  due?: TDue | null;
 }
 
 export interface TodoistData {
@@ -130,6 +133,10 @@ export interface TodoistData {
   project_notes: TNote[];
   reminders: TReminder[];
   completed: TCompleted[];
+  /** Start of the completion history fetched (the account's opening date when Todoist gives it). */
+  historyFrom?: string;
+  /** Things the fetch couldn't get (archived project contents etc.), reported, not fatal. */
+  warnings?: string[];
 }
 
 export class TodoistError extends Error {
@@ -143,9 +150,57 @@ export class TodoistError extends Error {
 
 // ── Fetching ───────────────────────────────────────────────────────────────
 
+/** GET with Todoist's rate limits in mind: waits and retries on 429 (honouring Retry-After). */
+export async function todoistGet(
+  f: typeof fetch,
+  url: string,
+  token: string,
+  opts: { sleep?: (ms: number) => Promise<void>; tries?: number } = {},
+): Promise<Response> {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const tries = opts.tries ?? 6;
+  for (let i = 0; ; i++) {
+    const r = await f(url, {
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(60_000),
+    });
+    if ((r.status !== 429 && r.status !== 503) || i >= tries - 1) return r;
+    const after = Number(r.headers.get('retry-after'));
+    await sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 900) * 1000 : 15_000 * (i + 1));
+  }
+}
+
+/** Every page of a `{ results, next_cursor }` list. */
+async function allPages<T>(
+  f: typeof fetch,
+  url: string,
+  token: string,
+  sleep?: (ms: number) => Promise<void>,
+) {
+  const out: T[] = [];
+  let cursor: string | null = null;
+  do {
+    const u = new URL(url);
+    u.searchParams.set('limit', '200');
+    if (cursor) u.searchParams.set('cursor', cursor);
+    const r = await todoistGet(f, u.toString(), token, { sleep });
+    if (!r.ok) throw new TodoistError(`Todoist answered ${r.status} for ${u.pathname}`, 502);
+    const page = (await r.json()) as { results?: T[]; next_cursor?: string | null };
+    out.push(...(page.results ?? []));
+    cursor = page.next_cursor ?? null;
+  } while (cursor);
+  return out;
+}
+
 export async function fetchTodoist(
   token: string,
-  opts: { completed: boolean; now: Date; fetchImpl?: typeof fetch; onProgress?: (m: string) => void },
+  opts: {
+    completed: boolean;
+    now: Date;
+    fetchImpl?: typeof fetch;
+    onProgress?: (m: string) => void;
+    sleep?: (ms: number) => Promise<void>;
+  },
 ): Promise<TodoistData> {
   const f = opts.fetchImpl ?? fetch;
   const auth = { authorization: `Bearer ${token}` };
@@ -157,7 +212,7 @@ export async function fetchTodoist(
   });
   if (res.status === 401 || res.status === 403) throw new TodoistError('Todoist rejected the token', 401);
   if (!res.ok) throw new TodoistError(`Todoist answered ${res.status}`, 502);
-  const all = (await res.json()) as Partial<TodoistData>;
+  const all = (await res.json()) as Partial<TodoistData> & { user?: { joined_at?: string } };
   const live = <T extends { is_deleted?: boolean }>(xs: T[] | undefined) =>
     (xs ?? []).filter((x) => !x.is_deleted);
   const data: TodoistData = {
@@ -170,13 +225,43 @@ export async function fetchTodoist(
     project_notes: live(all.project_notes),
     reminders: live(all.reminders),
     completed: [],
+    warnings: [],
   };
 
+  // Archived projects aren't in a sync; list them, and what's still open inside them.
+  opts.onProgress?.('Archived projects');
+  try {
+    const archived = await allPages<TProject>(f, `${API}/projects/archived`, token, opts.sleep);
+    const known = new Set(data.projects.map((p) => p.id));
+    for (const p of archived) {
+      if (known.has(p.id) || p.is_deleted) continue;
+      data.projects.push({ ...p, is_archived: true });
+      try {
+        const open = await allPages<TItem>(
+          f,
+          `${API}/tasks?project_id=${encodeURIComponent(p.id)}`,
+          token,
+          opts.sleep,
+        );
+        data.items.push(...open.filter((i) => !i.checked && !i.is_deleted));
+      } catch (e) {
+        data.warnings!.push(
+          `Open tasks of archived project "${p.name}" couldn't be read (${(e as Error).message})`,
+        );
+      }
+    }
+  } catch (e) {
+    data.warnings!.push(`Archived projects couldn't be listed (${(e as Error).message})`);
+  }
+
   if (opts.completed) {
-    // Completion history, in windows of at most three months (an API limit).
+    // The whole history: from when the account was opened (or 20 years back), in 3-month windows.
     const end = opts.now.getTime();
-    for (let until = end; until > end - HISTORY_DAYS * 86_400_000; until -= 89 * 86_400_000) {
-      const since = Math.max(until - 89 * 86_400_000, end - HISTORY_DAYS * 86_400_000);
+    const joined = Date.parse(all.user?.joined_at ?? '');
+    const from = Math.max(Number.isFinite(joined) ? joined - 86_400_000 : 0, end - HISTORY_DAYS * 86_400_000);
+    data.historyFrom = new Date(from).toISOString();
+    for (let until = end; until > from; until -= WINDOW_DAYS * 86_400_000) {
+      const since = Math.max(until - WINDOW_DAYS * 86_400_000, from);
       let cursor: string | null = null;
       do {
         const q = new URLSearchParams({
@@ -185,15 +270,16 @@ export async function fetchTodoist(
           limit: '200',
           ...(cursor ? { cursor } : {}),
         });
-        const r = await f(`${API}/tasks/completed/by_completion_date?${q}`, {
-          headers: auth,
-          signal: AbortSignal.timeout(60_000),
+        const r = await todoistGet(f, `${API}/tasks/completed/by_completion_date?${q}`, token, {
+          sleep: opts.sleep,
         });
         if (!r.ok) throw new TodoistError(`Todoist answered ${r.status} for completed tasks`, 502);
         const page = (await r.json()) as { items?: TCompleted[]; next_cursor?: string | null };
         data.completed.push(...(page.items ?? []));
         cursor = page.next_cursor ?? null;
-        opts.onProgress?.(`Fetched ${data.completed.length} completed tasks`);
+        opts.onProgress?.(
+          `Fetched ${data.completed.length} completed tasks (back to ${new Date(since).toISOString().slice(0, 10)})`,
+        );
       } while (cursor);
     }
   }
@@ -281,6 +367,9 @@ export interface ImportCounts {
   comments: number;
   files: number;
   reminders: number;
+  /** Completed tasks brought over as tasks (with description, sub-tasks, comments). */
+  completedTasks: number;
+  /** Completions counted in the history (several per repeating task). */
   completed: number;
 }
 const zero = (): ImportCounts => ({
@@ -292,6 +381,7 @@ const zero = (): ImportCounts => ({
   comments: 0,
   files: 0,
   reminders: 0,
+  completedTasks: 0,
   completed: 0,
 });
 
@@ -305,6 +395,8 @@ export interface ImportReport {
   problems: string[];
   /** Repeating dates our parser doesn't understand (kept, but they won't advance correctly). */
   unparsedRepeats: string[];
+  /** How far back the completion history went. */
+  historyFrom: string | null;
 }
 
 // ── Running ────────────────────────────────────────────────────────────────
@@ -323,14 +415,16 @@ export async function importTodoist(
     dataDir: string;
     fetchImpl?: typeof fetch;
     onProgress?: (m: string) => void;
+    sleep?: (ms: number) => Promise<void>;
   },
 ): Promise<ImportReport> {
   const report: ImportReport = {
     dryRun: opts.dryRun,
     added: zero(),
     skipped: zero(),
-    problems: [],
+    problems: [...(data.warnings ?? [])],
     unparsedRepeats: [],
+    historyFrom: data.historyFrom ?? null,
   };
   const mapped = (kind: string, id: string) =>
     (
@@ -456,9 +550,8 @@ export async function importTodoist(
 
   // Projects, parents first. Todoist's Inbox is ours.
   opts.onProgress?.('Projects and sections');
-  const projects = data.projects.filter((p) => !p.is_archived);
-  const archived = data.projects.length - projects.length;
-  if (archived) report.problems.push(`${archived} archived project(s) left out`);
+  // Archived projects come over too (archived again once their contents are in).
+  const projects = data.projects;
   for (const p of projects) if (p.inbox_project) ids.set(`projects:${p.id}`, inbox);
   const pDepth = depthOf(projects, (p) => p.parent_id);
   const levels = [...new Set(pDepth.values())].sort((a, b) => a - b);
@@ -571,6 +664,118 @@ export async function importTodoist(
   const locations = data.reminders.filter((r) => r.type === 'location').length;
   if (locations) report.problems.push(`${locations} location reminder(s) left out (not supported)`);
 
+  // Completed tasks, as completed tasks: one per Todoist task (its latest completion), parents first.
+  // Written directly (not as commands): they're history, so no "added" activity and no reminders.
+  opts.onProgress?.('Completed tasks');
+  const latest = new Map<string, TCompleted>();
+  for (const c of data.completed) {
+    const tid = c.task_id ?? c.id;
+    if (!tid) continue;
+    const prev = latest.get(tid);
+    if (!prev || prev.completed_at < c.completed_at) latest.set(tid, c);
+  }
+  for (const tid of latest.keys()) {
+    const m = mapped('completedTasks', tid);
+    if (m) ids.set(`tasks:${tid}`, m);
+  }
+  const doneTasks = [...latest.entries()].filter(([tid]) => {
+    if (local('tasks', tid)) {
+      if (mapped('completedTasks', tid)) report.skipped.completedTasks++;
+      return false; // still open here (a repeating task), or brought over earlier
+    }
+    return true;
+  });
+  const newlyDone: string[] = [];
+  if (doneTasks.length) {
+    const asItems = doneTasks.map(([tid, c]) => ({ ...c, id: tid }));
+    const cDepth = depthOf(asItems, (c) => c.parent_id);
+    const store = new Store(db, ownerId, new Date().toISOString());
+    let key: string | null = null;
+    const write = () => {
+      for (const lvl of [...new Set(cDepth.values())].sort((a, b) => a - b)) {
+        for (const c of asItems.filter((x) => cDepth.get(x.id) === lvl)) {
+          const parentId = local('tasks', c.parent_id);
+          const projectId = parentId
+            ? (
+                db.prepare('SELECT project_id FROM tasks WHERE id = ?').get(parentId) as
+                  { project_id: string } | undefined
+              )?.project_id
+            : (local('projects', c.project_id) ?? inbox);
+          if (opts.dryRun) {
+            ids.set(`tasks:${c.id}`, `dry-${fake++}`);
+            newlyDone.push(c.id);
+            report.added.completedTasks++;
+            continue;
+          }
+          const id = ulid();
+          key = keyAfter(key);
+          const due = dueOf(c.due);
+          store.insert('tasks', {
+            id,
+            projectId: projectId ?? inbox,
+            sectionId: parentId ? null : local('sections', c.section_id),
+            parentId,
+            content: c.content.trim().slice(0, 1024) || '(untitled)',
+            description: (c.description ?? '').slice(0, 16_000),
+            orderKey: key,
+            dayOrderKey: null,
+            priority: priorityOf(c.priority),
+            labels: (c.labels ?? []).slice(0, 100),
+            due: due ? { ...due, isRecurring: false } : null,
+            deadline:
+              c.deadline?.date && /^\d{4}-\d{2}-\d{2}$/.test(c.deadline.date)
+                ? { date: c.deadline.date }
+                : null,
+            duration: durationOf(c.duration),
+            isCollapsed: false,
+            checked: true,
+            completedAt: new Date(c.completed_at).toISOString(),
+          });
+          ids.set(`tasks:${c.id}`, id);
+          remember('completedTasks', c.id, id);
+          newlyDone.push(c.id);
+          report.added.completedTasks++;
+          // History imported by an earlier run pointed at a placeholder id: point it here now.
+          db.prepare('UPDATE completed_occurrences SET task_id = ? WHERE owner_id = ? AND task_id = ?').run(
+            id,
+            ownerId,
+            `todoist-${c.id}`,
+          );
+        }
+      }
+    };
+    if (opts.dryRun) write();
+    else db.transaction(write)();
+  }
+
+  // Their comments (and files) aren't in a sync: ask for each completed task once.
+  const toAsk = [...latest.keys()].filter(
+    (tid) => (newlyDone.includes(tid) || mapped('completedTasks', tid)) && !mapped('completedComments', tid),
+  );
+  if (toAsk.length && opts.dryRun) {
+    report.problems.push(`Comments on ${toAsk.length} completed task(s) are checked during the real import`);
+  } else if (toAsk.length) {
+    const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    let asked = 0;
+    for (const tid of toAsk) {
+      try {
+        const found = await allPages<TNote>(
+          opts.fetchImpl ?? fetch,
+          `${API}/comments?task_id=${encodeURIComponent(tid)}`,
+          opts.token,
+          opts.sleep,
+        );
+        data.notes.push(...found.filter((n) => !n.is_deleted).map((n) => ({ ...n, item_id: tid })));
+        remember('completedComments', tid, 'done');
+      } catch (e) {
+        report.problems.push(`Comments of a completed task couldn't be read (${(e as Error).message})`);
+      }
+      if (++asked % 25 === 0)
+        opts.onProgress?.(`Checked comments on ${asked} of ${toAsk.length} completed tasks`);
+      await sleep(150);
+    }
+  }
+
   // Comments, with their files downloaded.
   opts.onProgress?.('Comments and files');
   let filesBytes = 0;
@@ -669,6 +874,22 @@ export async function importTodoist(
           report.added.completed++;
         }
       })();
+  }
+  // Archived projects go back to being archived now that everything is in.
+  if (!opts.dryRun) {
+    const toArchive = data.projects
+      .filter((p) => p.is_archived)
+      .map((p) => local('projects', p.id))
+      .filter((id): id is string => !!id && id !== inbox)
+      .filter(
+        (id) =>
+          (db.prepare('SELECT is_archived FROM projects WHERE id = ?').get(id) as { is_archived: number })
+            ?.is_archived === 0,
+      );
+    if (toArchive.length)
+      engine.sync({
+        commands: toArchive.map((id) => ({ type: 'project_archive', args: { id }, uuid: randomUUID() })),
+      });
   }
   report.unparsedRepeats = [...new Set(report.unparsedRepeats)];
   return report;

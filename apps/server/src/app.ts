@@ -17,7 +17,7 @@ import { createChannels, type Channels } from './notify/channels.js';
 import { Notifier } from './notify/service.js';
 import { verifyToken } from './db/tokens.js';
 import { adminRoutes } from './routes/admin.js';
-import { computeProductivity } from './productivity.js';
+import { computeKarma, computeProductivity, computeReport } from './productivity.js';
 import { icalRoutes, integrationRoutes } from './integrations/routes.js';
 import { restRoutes } from './integrations/rest.js';
 import { docsRoutes } from './integrations/openapi.js';
@@ -197,9 +197,21 @@ export function createApp(config: Config, opts: AppOptions = {}) {
   api.route('/', docsRoutes(config.APP_URL ?? null));
   // REST for scripts and the MCP server (after the sync routes: /tasks/completed is theirs).
   api.route('/', restRoutes(db, ownerId, engine, opts.clock ? () => new Date(opts.clock!()) : undefined));
-  api.get('/productivity', (c) =>
-    c.json(computeProductivity(db, ownerId, opts.clock ? new Date(opts.clock()) : new Date())),
-  );
+  const nowOf = () => (opts.clock ? new Date(opts.clock()) : new Date());
+  api.get('/productivity', (c) => c.json(computeProductivity(db, ownerId, nowOf())));
+  api.get('/karma', (c) => {
+    const k = computeKarma(db, ownerId, nowOf());
+    return k ? c.json(k) : c.json({ error: 'karma_off' }, 404);
+  });
+  api.get('/reports', (c) => {
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    const { from, to } = c.req.query();
+    if (!from || !to || !day.test(from) || !day.test(to) || from > to)
+      return c.json({ error: 'from and to (YYYY-MM-DD, from ≤ to) are required' }, 400);
+    if (Date.parse(to) - Date.parse(from) > 3700 * 86_400_000)
+      return c.json({ error: 'range too long' }, 400);
+    return c.json(computeReport(db, ownerId, from, to));
+  });
   // After a restore or wipe, tell open devices to resync (seq -1 = data replaced).
   api.route(
     '/',

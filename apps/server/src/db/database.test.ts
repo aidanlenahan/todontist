@@ -20,7 +20,7 @@ describe('backup before upgrade', () => {
     // Pretend the database is one version behind.
     const raw = new Database(file);
     raw.pragma(`user_version = ${MIGRATIONS.length - 1}`);
-    raw.exec('DROP INDEX tasks_siblings');
+    raw.exec('DROP TABLE imported_stats'); // undo the newest migration
     raw.close();
 
     const db = openDatabase(file);

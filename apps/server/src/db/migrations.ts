@@ -320,4 +320,13 @@ export const MIGRATIONS: string[] = [
   /* 7: speed with many tasks — the end of a list (new task position) is one index lookup */ `
   CREATE INDEX tasks_siblings ON tasks(project_id, section_id, parent_id, order_key);
   `,
+  /* 8: a one-off snapshot of stats kept by another app (e.g. karma when moving over) */ `
+  CREATE TABLE imported_stats (
+    owner_id TEXT NOT NULL,
+    source TEXT NOT NULL,
+    taken_at TEXT NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (owner_id, source)
+  );
+  `,
 ];
