@@ -199,13 +199,19 @@ export function KarmaLine({
   points,
   label,
   title,
+  width = 300,
+  height = 90,
 }: {
   points: { date: string; points: number; change: number }[];
   label: string;
   title: (date: string) => string;
+  /** Drawing size in SVG units (see Bars). */
+  width?: number;
+  height?: number;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  const h = 90;
+  const W = width;
+  const h = height;
   const pad = { top: 8, bottom: 8, x: 4 };
   const vals = points.map((p) => p.points);
   const lo = Math.min(...vals);
@@ -302,5 +308,94 @@ export function Ring({
       )}
       {children}
     </svg>
+  );
+}
+
+export interface Bar {
+  key: string;
+  /** Axis label; empty to skip (only some ticks are labelled on long ranges). */
+  label: string;
+  /** Tooltip heading. */
+  title: string;
+  value: number;
+}
+
+/** One series of bars in the accent color, with a hover tooltip and a hidden table. */
+export function Bars({
+  bars,
+  label,
+  unit,
+  width = W,
+  height = H,
+}: {
+  bars: Bar[];
+  label: string;
+  unit: (n: number) => string;
+  /** Drawing size in SVG units; wider for full-page charts so text stays its normal size. */
+  width?: number;
+  height?: number;
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  const max = Math.max(1, ...bars.map((b) => b.value));
+  const plotH = height - PAD.top - PAD.bottom;
+  const slot = (width - PAD.left - PAD.right) / Math.max(1, bars.length);
+  const barW = Math.max(1, Math.min(28, slot - 2));
+  const y = (v: number) => PAD.top + plotH - (v / max) * plotH;
+  const hb = hover === null ? null : bars[hover]!;
+  return (
+    <div className="chart" onMouseLeave={() => setHover(null)}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} className="chart-svg">
+        <line x1={PAD.left} x2={width - PAD.right} y1={y(0)} y2={y(0)} className="chart-axis" />
+        <text x={PAD.left} y={PAD.top - 2} className="chart-note">
+          {max}
+        </text>
+        {bars.map((b, i) => {
+          const x = PAD.left + slot * i + (slot - barW) / 2;
+          const h = y(0) - y(b.value);
+          return (
+            <g key={b.key}>
+              {b.value > 0 ? (
+                <path
+                  d={topRounded(x, y(b.value), barW, h, Math.min(4, barW / 2))}
+                  className={`chart-bar ${hover === i ? 'on' : ''}`}
+                />
+              ) : (
+                <rect x={x} y={y(0) - 2} width={barW} height={2} className="chart-zero" />
+              )}
+              {b.label && (
+                <text x={x + barW / 2} y={height - 6} textAnchor="middle" className="chart-tick">
+                  {b.label}
+                </text>
+              )}
+              <rect
+                x={PAD.left + slot * i}
+                y={0}
+                width={slot}
+                height={height}
+                fill="transparent"
+                onMouseEnter={() => setHover(i)}
+              />
+            </g>
+          );
+        })}
+      </svg>
+      {hb && (
+        <Tooltip left={((PAD.left + slot * (hover! + 0.5)) / width) * 100}>
+          <strong>{hb.title}</strong>
+          <span className="tip-total">{unit(hb.value)}</span>
+        </Tooltip>
+      )}
+      <table className="sr-only">
+        <caption>{label}</caption>
+        <tbody>
+          {bars.map((b) => (
+            <tr key={b.key}>
+              <td>{b.title}</td>
+              <td>{b.value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

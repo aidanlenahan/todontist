@@ -18,6 +18,10 @@ describe('routes', () => {
     ['/app/label/to%20read', '', { name: 'label', label: 'to read' }],
     ['/app/filter/f1', '', { name: 'filter', id: 'f1' }],
     ['/app/search', '?q=milk', { name: 'search', q: 'milk' }],
+    ['/app/profile', '', { name: 'profile' }],
+    ['/app/profile/stats', '', { name: 'stats' }],
+    ['/app/profile/karma', '', { name: 'karma' }],
+    ['/app/profile/nope', '', { name: 'not-found' }],
     ['/app/nope', '', { name: 'not-found' }],
     ['/other', '', { name: 'not-found' }],
   ];

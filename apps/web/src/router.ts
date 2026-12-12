@@ -18,6 +18,9 @@ export type ViewRoute =
   | { name: 'completed' }
   | { name: 'activity' }
   | { name: 'search'; q: string }
+  | { name: 'profile' }
+  | { name: 'stats' }
+  | { name: 'karma' }
   | { name: 'not-found' };
 
 export type Route = ViewRoute | { name: 'task'; id: string };
@@ -51,6 +54,11 @@ export function parseRoute(pathname: string, search = ''): Route {
       return { name: 'activity' };
     case 'search':
       return { name: 'search', q: params.get('q') ?? '' };
+    case 'profile':
+      if (!arg) return { name: 'profile' };
+      if (arg === 'stats') return { name: 'stats' };
+      if (arg === 'karma') return { name: 'karma' };
+      return { name: 'not-found' };
     default:
       return { name: 'not-found' };
   }
@@ -73,6 +81,10 @@ export function routePath(r: Route): string {
       return `/app/filter/${e(r.id)}`;
     case 'search':
       return r.q ? `/app/search?q=${e(r.q)}` : '/app/search';
+    case 'stats':
+      return '/app/profile/stats';
+    case 'karma':
+      return '/app/profile/karma';
     case 'not-found':
       return '/app';
     default:

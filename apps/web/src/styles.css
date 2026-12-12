@@ -4983,3 +4983,265 @@ label.btn {
   justify-content: center;
   padding: 12px 0 24px;
 }
+
+/* ── Profile, Stats & reports, Karma ─────────────────────────────────────── */
+.profile-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 880px;
+  padding-bottom: 48px;
+}
+.profile-tabs {
+  align-self: flex-start;
+}
+.profile-tabs a {
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 0.88rem;
+  color: var(--fg-2);
+  text-decoration: none;
+}
+.profile-tabs a.on {
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.profile-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.profile-card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.profile-card p {
+  margin: 2px 0 0;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.stat-tile {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.stat-tile p {
+  margin: 0;
+}
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.stat-label {
+  color: var(--fg-2);
+  font-size: 0.86rem;
+}
+.stat-sub {
+  color: var(--fg-3);
+  font-size: 0.8rem;
+  margin-top: 2px !important;
+}
+.profile-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.profile-section h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.profile-section > .btn {
+  align-self: flex-start;
+}
+.section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.plain-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--fg-2);
+}
+.profile-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.report-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px 28px;
+}
+.chart-bar {
+  fill: var(--accent);
+}
+.chart-bar.on {
+  fill: color-mix(in srgb, var(--accent) 75%, var(--fg));
+}
+.bar-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.86rem;
+}
+.bar-list li {
+  display: grid;
+  grid-template-columns: minmax(80px, 34%) 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.bar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-2);
+}
+.bar-track {
+  height: 8px;
+}
+.bar-track span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+.bar-num {
+  font-variant-numeric: tabular-nums;
+  min-width: 3ch;
+  text-align: right;
+}
+.karma-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 420px;
+}
+.karma-table {
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  width: 100%;
+}
+.karma-table th,
+.karma-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.karma-table th[scope='row'],
+.karma-table thead th:first-child {
+  text-align: left;
+  font-weight: 400;
+  color: var(--fg-2);
+}
+.karma-table thead th {
+  font-weight: 500;
+  color: var(--fg-3);
+}
+.karma-ladder {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+}
+.karma-ladder li {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  color: var(--fg-3);
+}
+.karma-ladder li.reached {
+  color: var(--fg-2);
+}
+.karma-ladder li.current {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--fg);
+  font-weight: 600;
+}
+.ladder-mark {
+  color: var(--accent);
+}
+.ladder-min {
+  font-variant-numeric: tabular-nums;
+}
+.karma-recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+}
+.karma-recent li {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) 4.5em 1fr;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+.recent-date {
+  color: var(--fg-2);
+}
+.recent-change {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-weight: 600;
+}
+.recent-change.neg {
+  color: var(--p1);
+}
+.recent-why {
+  color: var(--fg-3);
+}
+@media (max-width: 600px) {
+  .karma-recent li {
+    grid-template-columns: 1fr auto;
+  }
+  .recent-why {
+    grid-column: 1 / -1;
+  }
+}
+.profile-page .segmented button {
+  flex: none;
+  white-space: nowrap;
+}
+.profile-page .segmented {
+  flex-wrap: wrap;
+}

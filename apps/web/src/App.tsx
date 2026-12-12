@@ -1,5 +1,6 @@
 /** The app shell: sidebar, top bar, the routed view, task modal, Quick Add, toasts and dialogs. */
 import { useEffect } from 'react';
+import { KarmaView, ProfileView, StatsView } from './profile/ProfilePages.js';
 import { client, signInAgain, startClient, useData } from './data.js';
 import { DndRoot } from './dnd.js';
 import { openPalette } from './palette/CommandPalette.js';
@@ -127,6 +128,12 @@ function View({ route }: { route: Route }) {
       return <ActivityView />;
     case 'search':
       return <SearchView q={r.q} />;
+    case 'profile':
+      return <ProfileView />;
+    case 'stats':
+      return <StatsView />;
+    case 'karma':
+      return <KarmaView />;
     default:
       return <NotFound />;
   }

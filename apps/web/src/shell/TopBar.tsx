@@ -320,6 +320,16 @@ function SettingsMenu() {
             className="menu-item"
             onClick={() => {
               menu.close();
+              navigate({ name: 'profile' });
+            }}
+          >
+            <Icon name="user" size={16} /> Profile & stats
+          </button>
+          <button
+            type="button"
+            className="menu-item"
+            onClick={() => {
+              menu.close();
               openNotificationSettings();
             }}
           >

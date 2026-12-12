@@ -197,6 +197,16 @@ function Panel({
           className="link"
           onClick={() => {
             close();
+            navigate(tab === 'karma' ? { name: 'karma' } : { name: 'stats' });
+          }}
+        >
+          {tab === 'karma' ? 'Karma details' : 'Stats & reports'}
+        </button>
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            close();
             openSettings('productivity');
           }}
         >
