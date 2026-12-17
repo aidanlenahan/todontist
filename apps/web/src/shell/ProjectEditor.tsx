@@ -40,7 +40,7 @@ function ProjectEditor({
   const editing = !!project;
   const [name, setName] = useState(project?.name ?? '');
   const [color, setColor] = useState(project?.color ?? 'charcoal');
-  const [icon, setIcon] = useState(project?.icon ?? '');
+  const icon = project?.icon ?? '';
   const [description, setDescription] = useState(project?.description ?? '');
   const [parentId, setParentId] = useState<Id | null>(project ? project.parentId : initialParent);
   const [favorite, setFavorite] = useState(project?.isFavorite ?? false);
@@ -136,34 +136,24 @@ function ProjectEditor({
         {!isInbox && (
           <label className="field">
             <span>Name</span>
-            <div className="name-with-icon">
-              <input
-                className="icon-input"
-                aria-label="Icon (emoji)"
-                placeholder="🙂"
-                value={icon}
-                maxLength={8}
-                onChange={(e) => setIcon(e.target.value)}
-              />
-              <input
-                autoFocus
-                value={name}
-                maxLength={1024}
-                onChange={(e) => setName(e.target.value)}
-                onPaste={(e) => {
-                  if (editing) return;
-                  const lines = e.clipboardData
-                    .getData('text')
-                    .split(/\r?\n/)
-                    .map((l) => l.trim())
-                    .filter(Boolean);
-                  if (lines.length > 1) {
-                    e.preventDefault();
-                    void addMany(lines);
-                  }
-                }}
-              />
-            </div>
+            <input
+              autoFocus
+              value={name}
+              maxLength={1024}
+              onChange={(e) => setName(e.target.value)}
+              onPaste={(e) => {
+                if (editing) return;
+                const lines = e.clipboardData
+                  .getData('text')
+                  .split(/\r?\n/)
+                  .map((l) => l.trim())
+                  .filter(Boolean);
+                if (lines.length > 1) {
+                  e.preventDefault();
+                  void addMany(lines);
+                }
+              }}
+            />
           </label>
         )}
         {!isInbox && (

@@ -3401,18 +3401,6 @@ fieldset.field .swatches {
 .swatch {
   cursor: pointer;
 }
-.name-with-icon {
-  display: flex;
-  gap: 6px;
-}
-.name-with-icon input:last-child {
-  flex: 1;
-  min-width: 0;
-}
-.icon-input {
-  width: 52px;
-  text-align: center;
-}
 .project-icon {
   display: inline-grid;
   place-items: center;
