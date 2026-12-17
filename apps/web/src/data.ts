@@ -46,6 +46,7 @@ export function startClient(): void {
   started = true;
   void client.start();
   window.addEventListener('online', () => void client.retry());
+  window.addEventListener('offline', () => client.wentOffline());
   window.addEventListener('focus', () => void client.syncNow());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void client.syncNow();

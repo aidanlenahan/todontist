@@ -293,6 +293,31 @@ describe('sync client against the real engine', () => {
     expect(c.getSnapshot()).toMatchObject({ status: 'idle', pendingCount: 0 });
   });
 
+  it('shows offline as soon as the browser says so, then recovers', async () => {
+    const { transport } = server();
+    const { c } = client(transport);
+    await c.start();
+    transport.offline = true;
+    c.wentOffline();
+    expect(c.getSnapshot().status).toBe('offline');
+    c.dispatch({ type: 'task_add', args: { content: 'On the train' } });
+    expect(c.getSnapshot().pendingCount).toBe(1);
+    transport.offline = false;
+    await c.retry();
+    expect(c.getSnapshot()).toMatchObject({ status: 'idle', pendingCount: 0 });
+  });
+
+  it('does not hide an expired sign-in behind offline', async () => {
+    const { transport } = server();
+    const { c } = client(transport);
+    await c.start();
+    transport.expired = true;
+    c.dispatch({ type: 'task_add', args: { content: 'Later' } });
+    await c.syncNow();
+    c.wentOffline();
+    expect(c.getSnapshot().status).toBe('expired');
+  });
+
   it('keeps data and the queue across restarts', async () => {
     const { transport } = server();
     const { c, persistence } = client(transport);

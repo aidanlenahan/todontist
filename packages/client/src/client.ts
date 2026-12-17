@@ -275,6 +275,13 @@ export class SyncClient {
     return this.syncNow();
   }
 
+  /** The browser lost its connection: say so now, not at the next failed sync. */
+  wentOffline(): void {
+    if (this.status === 'expired') return;
+    this.setStatus('offline');
+    if (this.pending.length) this.opts.onOffline?.();
+  }
+
   private async runSync(): Promise<void> {
     do {
       this.again = false;
