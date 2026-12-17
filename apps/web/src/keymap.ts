@@ -325,6 +325,7 @@ export function dispatchShortcut(e: KeyboardEvent, typing: boolean): boolean {
       if (fn(e) !== false) return true;
     }
   }
-  // An unknown chord still swallows its second key, so "g x" doesn't run "x".
-  return r.binding.includes(' ');
+  // An unknown chord still swallows its second key, so "g x" doesn't run "x". (Compare with the key
+  // itself, not by looking for a space: the Space key's own combo is " ".)
+  return !typing && r.binding !== combo;
 }

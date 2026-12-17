@@ -3,6 +3,7 @@ import {
   ChordResolver,
   CHORD_MS,
   comboOf,
+  dispatchShortcut,
   displayBinding,
   effectiveKeys,
   findConflicts,
@@ -31,6 +32,18 @@ describe('comboOf', () => {
   it('uses the physical key for brackets and digits', () => {
     expect(comboOf(key('ü', { ctrl: true }, 'BracketLeft'))).toBe('ctrl+[');
     expect(comboOf(key('º', { ctrl: true, alt: true }, 'Digit0'))).toBe('ctrl+alt+0');
+  });
+});
+
+describe('dispatchShortcut', () => {
+  const press = (k: string) => dispatchShortcut(key(k) as KeyboardEvent, false);
+  it('never swallows Space, typing or not', () => {
+    expect(dispatchShortcut(key(' ') as KeyboardEvent, true)).toBe(false);
+    expect(press(' ')).toBe(false);
+  });
+  it('still swallows the second key of an unknown chord', () => {
+    expect(press('g')).toBe(true); // waiting for the second key
+    expect(press('x')).toBe(true); // "g x" is not a shortcut, but "x" must not run on its own
   });
 });
 

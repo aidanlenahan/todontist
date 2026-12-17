@@ -6,7 +6,7 @@
  */
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import {
   compareKeys,
   isUncompletable,
@@ -192,6 +192,13 @@ export function TaskList({
   const activeRow = drag.data?.listId === listId ? drag.activeId : null;
   const rows = useMemo(() => flatten(listId, visibleGroups, activeRow), [listId, visibleGroups, activeRow]);
   const [adding, setAdding] = useState<AddAt | null>(null);
+  // Bumped each time "Add task" is opened (not when Enter keeps it open), so the editor mounts afresh:
+  // empty and focused, also when it moves from one section to another.
+  const [addSeq, setAddSeq] = useState(0);
+  const openAdd = useCallback((at: AddAt) => {
+    setAdding(at);
+    setAddSeq((n) => n + 1);
+  }, []);
 
   // The drop handler reads the latest groups through a ref.
   const latest = useRef({ groups: visibleGroups, mode, rootParentId });
@@ -219,7 +226,7 @@ export function TaskList({
       const anchorId = req.afterId ?? req.beforeId ?? req.parentId!;
       const row = rows.find((r) => r.type === 'task' && r.id === anchorId);
       if (!row) return;
-      setAdding({
+      openAdd({
         groupKey: row.group.key,
         afterId: req.afterId,
         beforeId: req.beforeId,
@@ -229,22 +236,22 @@ export function TaskList({
       const addable = visibleGroups.find((g) => g.addDefaults);
       const first = document.querySelector<HTMLElement>('#main [data-can-add]');
       if (first?.dataset.listId !== listId || !addable) return;
-      setAdding({ groupKey: addable.key, top: !!req.top });
+      openAdd({ groupKey: addable.key, top: !!req.top });
     }
     requestInlineAdd(null);
-  }, [req, rows, visibleGroups, listId]);
+  }, [req, rows, visibleGroups, listId, openAdd]);
 
   const canAdd = visibleGroups.some((g) => g.addDefaults);
   const pos = adding ? editorPosition(rows, visibleGroups, adding) : null;
 
   const editor = (g: TaskGroup, depth: number) => (
-    <li key="inline-add" className="inline-add" style={{ paddingLeft: depth * INDENT_PX }}>
+    <li key={`inline-add:${addSeq}`} className="inline-add" style={{ paddingLeft: depth * INDENT_PX }}>
       <InlineAdd group={g} at={adding!} onDone={setAdding} />
     </li>
   );
   const addButton = (g: TaskGroup) => (
     <li key={`add:${g.key}`} className="add-row">
-      <button type="button" className="add-task-btn" onClick={() => setAdding({ groupKey: g.key })}>
+      <button type="button" className="add-task-btn" onClick={() => openAdd({ groupKey: g.key })}>
         <Icon name="plus" size={16} />
         Add task
       </button>
