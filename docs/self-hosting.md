@@ -65,6 +65,10 @@ Zero Trust › **Access › Applications › Add › Self-hosted**:
   (`<team>.cloudflareaccess.com`) into `ACCESS_TEAM_DOMAIN`.
 - Put the same emails in `ACCESS_ALLOWED_EMAILS` (the app checks them too).
 
+AI clients (Meta Muse, claude.ai connectors, Claude Code) use the MCP gateway on its own hostname
+with its own Access application (Managed OAuth). Tailnet devices such as kindle-dash use it directly with an
+API token. See [apps/mcp/README.md › Remote](../apps/mcp/README.md#remote).
+
 Later phases will add path-specific Access applications for callers that can't log in:
 
 | Path                               | Who calls it            | Access policy                           |

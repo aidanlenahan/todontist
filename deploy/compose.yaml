@@ -26,6 +26,36 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
 
+  # Remote MCP gateway (apps/mcp/src/http.ts) for AI clients and tailnet devices. Two ways in:
+  #  - public: the tunnel's MCP hostname → http://mcp:8787, behind its own Access app (Managed OAuth)
+  #  - tailnet: MCP_TAILNET_BIND:8787 with a personal API token (kindle-dash, Claude Code at home)
+  mcp:
+    image: ${TODONTIST_MCP_IMAGE:-todontist-mcp:local}
+    build:
+      context: ..
+      target: mcp
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    restart: unless-stopped
+    environment:
+      TODONTIST_URL: http://app:3000
+      TODONTIST_TOKEN: ${MCP_GATEWAY_TOKEN:-}
+      ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN:-}
+      MCP_ACCESS_AUD: ${MCP_ACCESS_AUD:-}
+      ACCESS_ALLOWED_EMAILS: ${ACCESS_ALLOWED_EMAILS:-}
+      MCP_ALLOWED_SERVICE_TOKENS: ${MCP_ALLOWED_SERVICE_TOKENS:-}
+    # Published on the tailnet address only (set MCP_TAILNET_BIND to this machine's 100.x IP).
+    ports:
+      - '${MCP_TAILNET_BIND:-127.0.0.1}:8787:8787'
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
   cloudflared:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped

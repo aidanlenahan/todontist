@@ -21,6 +21,7 @@ if [[ "${1:-}" == rollback ]]; then
   fi
   docker image inspect "todontist:$2" >/dev/null
   docker tag "todontist:$2" todontist:local
+  if docker image inspect "todontist-mcp:$2" >/dev/null 2>&1; then docker tag "todontist-mcp:$2" todontist-mcp:local; fi
   APP_VERSION="$2" docker compose up -d --no-build
   echo "Rolled back to $2"
   exit 0
@@ -30,9 +31,14 @@ version=$(git -C .. describe --tags --always --dirty)
 export APP_VERSION="$version"
 TODONTIST_IMAGE="todontist:$version" docker compose build app
 docker tag "todontist:$version" todontist:local
+TODONTIST_MCP_IMAGE="todontist-mcp:$version" docker compose build mcp
+docker tag "todontist-mcp:$version" todontist-mcp:local
 docker compose up -d --no-build
 echo "Running $version"
 
 # Keep the newest $keep versioned images (and whatever is running).
 docker image ls todontist --format '{{.Tag}}' | grep -v '^local$' | tail -n +$((keep + 1)) |
-  while read -r old; do docker image rm "todontist:$old" >/dev/null 2>&1 || true; done
+  while read -r old; do
+    docker image rm "todontist:$old" >/dev/null 2>&1 || true
+    docker image rm "todontist-mcp:$old" >/dev/null 2>&1 || true
+  done

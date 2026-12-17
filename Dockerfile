@@ -18,10 +18,25 @@ COPY . .
 # The web app shows its version in Settings › About and in error reports.
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION
-RUN pnpm build
-# Production-only node_modules for the server
+RUN pnpm build && pnpm --filter @todontist/mcp build
+# Production-only node_modules for the server and the MCP gateway
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
-    pnpm --filter @todontist/server deploy --prod /out/server
+    pnpm --filter @todontist/server deploy --prod /out/server && \
+    pnpm --filter @todontist/mcp deploy --prod /out/mcp
+
+# Remote MCP gateway (deploy/compose.yaml service "mcp"): docker build --target mcp
+FROM node:22-bookworm-slim AS mcp
+ARG APP_VERSION=dev
+ENV NODE_ENV=production APP_VERSION=$APP_VERSION PORT=8787
+WORKDIR /app
+COPY --from=build /out/mcp/node_modules ./node_modules
+COPY --from=build /out/mcp/package.json ./package.json
+COPY --from=build /repo/apps/mcp/dist ./dist
+USER node
+EXPOSE 8787
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
+  CMD node -e "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "dist/http.js"]
 
 FROM node:22-bookworm-slim AS runtime
 ARG APP_VERSION=dev
