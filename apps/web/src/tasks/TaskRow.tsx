@@ -79,6 +79,7 @@ export function TaskChips({
     chips.push(
       <span key="rec" className="chip chip-muted" title={task.due.string}>
         <Icon name="repeat" size={13} />
+        Repeats
       </span>,
     );
   }

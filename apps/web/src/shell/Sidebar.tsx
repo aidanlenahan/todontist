@@ -153,7 +153,7 @@ export function Sidebar() {
                   title="Templates and import"
                   onClick={() => openTemplates()}
                 >
-                  <Icon name="board" size={16} />
+                  <Icon name="copy" size={16} />
                 </button>
                 <button
                   type="button"
@@ -386,7 +386,16 @@ function ProjectRow({
         className={`nav-item ${active ? 'active' : ''}`}
         style={{ paddingLeft: 8 + depth * INDENT_PX * 0.6 }}
       >
-        {item.hasChildren ? (
+        <Link
+          to={{ name: 'project', id: p.id }}
+          className="nav-link"
+          aria-current={active ? 'page' : undefined}
+          onClick={closeDrawerOnMobile}
+        >
+          <ProjectMark project={p} />
+          <span className="nav-label">{p.name}</span>
+        </Link>
+        {item.hasChildren && (
           <button
             type="button"
             className="tree-toggle"
@@ -400,18 +409,7 @@ function ProjectRow({
           >
             <Icon name={p.isCollapsed ? 'chevronRight' : 'chevronDown'} size={14} />
           </button>
-        ) : (
-          <span className="tree-toggle-space" />
         )}
-        <Link
-          to={{ name: 'project', id: p.id }}
-          className="nav-link"
-          aria-current={active ? 'page' : undefined}
-          onClick={closeDrawerOnMobile}
-        >
-          <ProjectMark project={p} />
-          <span className="nav-label">{p.name}</span>
-        </Link>
         {!!count && <span className="nav-count">{count}</span>}
         <button
           type="button"

@@ -110,7 +110,7 @@ onChordChange((k) => {
   pendingChord = k;
 });
 
-const GROUPS: ShortcutDef['group'][] = [
+export const GROUPS: ShortcutDef['group'][] = [
   'General',
   'Go to',
   'Open',

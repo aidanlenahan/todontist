@@ -184,6 +184,18 @@ kbd {
 .nav-links a:hover {
   color: var(--fg);
 }
+@media (pointer: coarse) {
+  .nav-links {
+    gap: 6px;
+  }
+  .nav-links a,
+  .foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 10px;
+  }
+}
 @media (max-width: 640px) {
   .nav-links {
     display: none;

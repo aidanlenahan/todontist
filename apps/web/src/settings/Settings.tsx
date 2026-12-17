@@ -10,9 +10,9 @@ import { byOrder, sortedLabels } from '@todontist/client';
 import type { SettingsPatch } from '@todontist/sync';
 import { chime, run } from '../actions.js';
 import { client, useData } from '../data.js';
-import { currentKeymap, SHORTCUTS } from '../keymap.js';
+import { currentKeymap, keysFor, SHORTCUTS } from '../keymap.js';
 import { NotificationSettingsBody } from '../shell/NotificationSettings.js';
-import { KEYMAP_VIEW_KEY, openShortcutsHelp } from '../shell/ShortcutsHelp.js';
+import { Binding, GROUPS, KEYMAP_VIEW_KEY, openShortcutsHelp } from '../shell/ShortcutsHelp.js';
 import { download, fileName, openTemplates } from '../templates/TemplatesDialog.js';
 import { projectToTemplate } from '../templates/apply.js';
 import { rowsToCsv } from '../templates/csv.js';
@@ -662,6 +662,22 @@ function Shortcuts() {
       <button type="button" className="btn" onClick={() => openShortcutsHelp()}>
         <Icon name="keyboard" size={16} /> Show and change shortcuts
       </button>
+      {GROUPS.map((g) => (
+        <section key={g} className="set-shortcuts">
+          <h3>{g}</h3>
+          <dl>
+            {SHORTCUTS.filter((s) => s.group === g).map((s) => {
+              const first = keysFor(s.id)[0];
+              return (
+                <div key={s.id}>
+                  <dt>{s.label}</dt>
+                  <dd>{first ? <Binding binding={first} /> : <span className="muted">None</span>}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+      ))}
     </>
   );
 }

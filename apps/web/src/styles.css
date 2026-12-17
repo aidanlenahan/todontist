@@ -294,7 +294,9 @@ kbd {
   background: color-mix(in srgb, var(--accent) 88%, black);
 }
 .btn-primary:disabled {
-  opacity: 0.5;
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--fg-3);
   cursor: default;
 }
 .btn-danger {
@@ -665,6 +667,7 @@ a.nav-item:hover,
   align-items: center;
   gap: 10px;
   min-width: 0;
+  flex: 1 1 240px;
 }
 .view-title h1 {
   font-size: 1.55rem;
@@ -1752,6 +1755,11 @@ mark.hl-deadline {
 .row-actions .icon-btn {
   width: 28px;
   height: 28px;
+}
+/* A preview row of a repeating task has no actions; keep their space so its chips line up. */
+.row-actions-space {
+  width: 112px;
+  flex: none;
 }
 .task-row.occurrence .task-content {
   color: var(--fg-2);
@@ -5244,4 +5252,79 @@ label.btn {
 }
 .profile-page .segmented {
   flex-wrap: wrap;
+}
+
+/* ── Layout audit fixes ───────────────────────────────────────────────── */
+
+/* Short calendar blocks: the block's position already gives the time, so show the task name. */
+.cal-event.short .cal-time {
+  display: none;
+}
+
+.set-shortcuts {
+  margin-top: 18px;
+}
+.set-shortcuts h3 {
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--fg-2);
+  margin-bottom: 4px;
+}
+.set-shortcuts dl {
+  margin: 0;
+}
+.set-shortcuts dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+.set-shortcuts dd {
+  margin: 0;
+  flex: none;
+}
+
+/* Header filters (Completed, Activity) never run off a narrow screen. */
+.view-actions select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Tablets: a narrower sidebar leaves the task list more room. */
+@media (min-width: 768px) and (max-width: 1100px) {
+  :root {
+    --sidebar-w: 240px;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Room for the section and sub-task arrows that hang left of the list. */
+  .view {
+    padding-left: 24px;
+  }
+  .group-toggle {
+    margin-left: -20px;
+  }
+  .view-actions > select {
+    flex: 1 1 100%;
+  }
+}
+
+/* Phones and touch screens: sidebar controls big enough for a finger. */
+@media (max-width: 767px), (pointer: coarse) {
+  .nav-item {
+    min-height: 44px;
+  }
+  .sidebar-group-title {
+    min-height: 36px;
+  }
+  .row-menu-btn,
+  .project-row .tree-toggle,
+  .sidebar-group-head .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
 }

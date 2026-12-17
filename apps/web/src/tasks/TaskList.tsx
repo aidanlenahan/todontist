@@ -869,7 +869,11 @@ function TaskRowItem({
             {options.showProject && <ProjectCrumb task={t} />}
           </div>
         </div>
-        {!isOcc && <RowActions task={t} />}
+        {isOcc ? (
+          <div className="row-actions row-actions-space" aria-hidden="true" />
+        ) : (
+          <RowActions task={t} />
+        )}
       </div>
     </li>
   );

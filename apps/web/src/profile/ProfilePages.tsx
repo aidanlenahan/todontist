@@ -99,7 +99,9 @@ function BarList({
         <li key={r.key}>
           <span className="bar-name">{r.name}</span>
           <span className="bar-track" aria-hidden="true">
-            <span style={{ width: `${(r.value / max) * 100}%`, background: r.color ?? 'var(--accent)' }} />
+            {r.value > 0 && (
+              <span style={{ width: `${(r.value / max) * 100}%`, background: r.color ?? 'var(--accent)' }} />
+            )}
           </span>
           <span className="bar-num">{r.value.toLocaleString()}</span>
         </li>

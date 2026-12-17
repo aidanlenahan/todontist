@@ -746,8 +746,9 @@ function Fields({ task }: { task: Task }) {
               </span>
             );
           })}
-          <button type="button" className="icon-btn" aria-label="Add label" onClick={labels.toggle}>
+          <button type="button" className="field-btn empty" onClick={labels.toggle}>
             <Icon name="plus" size={15} />
+            <span>Add label</span>
           </button>
         </div>
         {labels.anchor && (
