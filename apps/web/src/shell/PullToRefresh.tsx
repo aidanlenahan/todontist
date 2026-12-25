@@ -27,6 +27,13 @@ export function PullToRefresh({ scroller }: { scroller: () => HTMLElement | null
     };
     const onMove = (e: TouchEvent) => {
       if (!s.active) return;
+      // Already handled: the finger is dragging or swiping a task.
+      if (e.defaultPrevented) {
+        s.active = false;
+        s.dy = 0;
+        setPull(0);
+        return;
+      }
       const dy = e.touches[0]!.clientY - s.startY;
       if (dy <= 0 || el.scrollTop > 0) {
         if (s.dy) setPull(0);

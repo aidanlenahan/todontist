@@ -203,7 +203,6 @@ export function useProjection(listId: string): { activeId: string; projection: P
 
 // ── Sensors & context ─────────────────────────────────────────────────────
 
-/** Keyboard dragging starts with Shift+Space (plain Space keeps its usual meaning). */
 /** Mouse and pen only: on touch screens the TouchSensor (press and hold) drags, so swipes and
  * scrolling never start a drag by accident. */
 class MouseSensor extends PointerSensor {
@@ -219,6 +218,7 @@ class MouseSensor extends PointerSensor {
   ];
 }
 
+/** Keyboard dragging starts with Shift+Space (plain Space keeps its usual meaning). */
 class ShiftSpaceSensor extends KeyboardSensor {
   static override activators = [
     {
@@ -282,10 +282,20 @@ const announcements: Announcements = {
   onDragCancel: ({ active }) => `Cancelled. ${labelOf(active)} is back where it was.`,
 };
 
+/**
+ * How long a finger must rest before it picks something up. Shorter holds are easily reached by
+ * accident: people often rest a finger on the list for a moment before sliding it to scroll.
+ */
+const TOUCH_HOLD_MS = 500;
+
+/** A long press on a touch screen, which browsers also report as a right-click. */
+export const isTouchContextMenu = (e: { nativeEvent: Event }) =>
+  (e.nativeEvent as PointerEvent).pointerType === 'touch';
+
 export function DndRoot({ children }: { children: ReactNode }) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: TOUCH_HOLD_MS, tolerance: 6 } }),
     useSensor(ShiftSpaceSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
       keyboardCodes: { start: [], cancel: ['Escape'], end: ['Space', 'Enter'] },

@@ -209,6 +209,8 @@ export function CalendarLayout({
   const onPointerMove = (e: PointerEvent) => {
     const op = opRef.current;
     if (!op || e.pointerId !== op.pointerId) return;
+    // Fingers scroll (the browser then cancels the pointer) or tap; only mouse and pen drag.
+    if (e.pointerType === 'touch') return;
     if (!op.moved && Math.hypot(e.clientX - op.x, e.clientY - op.y) < 5) return;
     op.moved = true;
     document.body.classList.add('cal-dragging');

@@ -92,7 +92,8 @@ each with `:`, `before:` or `after:`.
 | `Ctrl+Z`             | undo                           |
 | `?`                  | all shortcuts                  |
 
-On a phone: swipe a task right to complete, left to schedule; hold to select; pull down to sync.
+On a phone: swipe a task right to complete, left to schedule; hold to select, or hold and move to drag;
+pull down to sync.
 
 ## Email, calendar and scripts
 

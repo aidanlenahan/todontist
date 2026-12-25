@@ -33,6 +33,7 @@ import { client, useData, useNow } from '../data.js';
 import { useSwipe } from './swipe.js';
 import {
   INDENT_PX,
+  isTouchContextMenu,
   registerList,
   useDrag,
   useProjection,
@@ -830,6 +831,7 @@ function TaskRowItem({
         onContextMenu={(e) => {
           if (isOcc) return;
           e.preventDefault();
+          if (isTouchContextMenu(e)) return; // holding selects or drags
           focusTask(t.id);
           openTaskPopover('menu', { x: e.clientX, y: e.clientY }, menuTargets(t.id));
         }}
