@@ -124,6 +124,15 @@ export const OPERATIONS: Record<string, Record<string, Op>> = {
       returns: 'Project (201)',
     },
   },
+  '/sections': {
+    post: {
+      summary: 'Add a section to a project',
+      description: 'It goes after the project’s other sections.',
+      body: { name: { type: 'string' }, projectId: { type: 'string' } },
+      bodyExample: { name: 'Books', projectId: 'PROJECT_ID' },
+      returns: 'Section (201)',
+    },
+  },
   '/labels': { get: { summary: 'Labels', returns: '{ labels: Label[] }' } },
   '/filters': { get: { summary: 'Saved filters', returns: '{ filters: Filter[] }' } },
   '/productivity': {

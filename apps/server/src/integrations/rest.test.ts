@@ -81,11 +81,30 @@ describe('REST API', () => {
     expect((await call('POST', '/tasks', { content: 'x', projectId: 'nope' })).status).toBe(422);
   });
 
+  it('adds sections to a project', async () => {
+    const { call } = setup();
+    const projectId = (await call('POST', '/projects', { name: 'To Consume' })).body.id;
+    const books = await call('POST', '/sections', { name: ' Books ', projectId });
+    expect(books.status).toBe(201);
+    expect(books.body).toMatchObject({ name: 'Books', projectId });
+    await call('POST', '/sections', { name: 'Films', projectId });
+    const project = (await call('GET', '/projects')).body.projects.find(
+      (p: { id: string }) => p.id === projectId,
+    );
+    expect(project.sections.map((s: { name: string }) => s.name)).toEqual(['Books', 'Films']);
+    expect(project.sections[0].id).toBe(books.body.id);
+
+    expect((await call('POST', '/sections', { name: '  ', projectId })).status).toBe(400);
+    expect((await call('POST', '/sections', { name: 'Books' })).status).toBe(400);
+    expect((await call('POST', '/sections', { name: 'Books', projectId: 'nope' })).status).toBe(422);
+  });
+
   it('serves the API description and docs page', async () => {
     const { a } = setup();
     const spec = loose(await (await a.request('/api/v1/openapi.json')).json());
     expect(spec.openapi).toBe('3.1.0');
     expect(Object.keys(spec.paths)).toContain('/tasks/{id}/close');
+    expect(Object.keys(spec.paths)).toContain('/sections');
     const html = await (await a.request('/api/v1/docs')).text();
     expect(html).toContain('<h1>Todontist API</h1>');
     expect(html).not.toContain('<script');
