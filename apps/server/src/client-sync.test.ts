@@ -307,6 +307,23 @@ describe('sync client against the real engine', () => {
     expect(c.getSnapshot()).toMatchObject({ status: 'idle', pendingCount: 0 });
   });
 
+  it('stays offline when a sync already under way still gets its answer', async () => {
+    const { transport } = server();
+    const { c } = client(transport);
+    await c.start();
+    let open = () => {};
+    transport.gate = new Promise((r) => (open = r));
+    const running = c.syncNow();
+    await waitFor(() => c.getSnapshot().status === 'syncing');
+    c.wentOffline();
+    open();
+    await running;
+    expect(c.getSnapshot().status).toBe('offline');
+    transport.gate = null;
+    await c.retry();
+    expect(c.getSnapshot().status).toBe('idle');
+  });
+
   it('does not hide an expired sign-in behind offline', async () => {
     const { transport } = server();
     const { c } = client(transport);

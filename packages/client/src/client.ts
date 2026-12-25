@@ -87,6 +87,8 @@ export class SyncClient {
   private running: Promise<void> | null = null;
   private again = false;
   private isolate = false;
+  /** The browser went offline during the current sync, so its success doesn't mean we're online. */
+  private droppedMidSync = false;
   private backoffMs = 0;
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private pollTimer: ReturnType<typeof setInterval> | undefined;
@@ -278,6 +280,7 @@ export class SyncClient {
   /** The browser lost its connection: say so now, not at the next failed sync. */
   wentOffline(): void {
     if (this.status === 'expired') return;
+    this.droppedMidSync = true;
     this.setStatus('offline');
     if (this.pending.length) this.opts.onOffline?.();
   }
@@ -289,6 +292,7 @@ export class SyncClient {
       const nowDate = this.now;
       const batch = sendable(this.pending, nowDate.getTime(), this.isolate ? 1 : undefined);
       for (const c of batch) this.inflight.add(c.uuid);
+      this.droppedMidSync = false;
       this.setStatus('syncing');
       let result: Awaited<ReturnType<typeof sendBatch>>;
       try {
@@ -349,7 +353,7 @@ export class SyncClient {
     });
     this.lastSyncAt = this.now.toISOString();
     this.synced = true;
-    this.status = 'idle';
+    this.status = this.droppedMidSync ? 'offline' : 'idle';
     this.statusMessage = null;
     this.rebase();
     for (const [tempId, realId] of fresh) this.opts.onIdRemap?.(tempId, realId);
