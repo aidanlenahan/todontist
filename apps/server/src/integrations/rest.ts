@@ -306,6 +306,17 @@ export function restRoutes(db: DB, ownerId: string, engine: SyncEngine, clock?: 
     const ids = exec([{ type: 'project_add', tempId: 'p', args: b }]);
     return c.json(one<Project>('projects', ids.p!), 201);
   });
+  api.post('/sections', async (c) => {
+    const b = await body(
+      c,
+      z.object({
+        name: z.string().trim().min(1).max(1024),
+        projectId: z.string(),
+      }),
+    );
+    const ids = exec([{ type: 'section_add', tempId: 's', args: b }]);
+    return c.json(one<Section>('sections', ids.s!), 201);
+  });
   api.get('/labels', (c) =>
     c.json({ labels: rows<Label>('labels').sort((a, b) => a.orderKey.localeCompare(b.orderKey)) }),
   );

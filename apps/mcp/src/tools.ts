@@ -203,6 +203,37 @@ export function registerTools(server: McpServer, call: Call): void {
   );
 
   server.registerTool(
+    'add_project',
+    {
+      title: 'Add a project',
+      description: 'Creates a project and returns its id. Check list_projects first to avoid a duplicate.',
+      inputSchema: {
+        name: z.string(),
+        parentId: z.string().optional().describe('Put it inside this project.'),
+        color: z.string().optional().describe('Color name, e.g. "green". Default: charcoal.'),
+        viewStyle: z.enum(['list', 'board', 'calendar', 'table']).optional().describe('Default: list.'),
+      },
+    },
+    async (args) => {
+      const p = await call<{ id: string; name: string }>('POST', '/projects', args);
+      return text(`Added project [${p.id}] ${p.name}`);
+    },
+  );
+
+  server.registerTool(
+    'add_section',
+    {
+      title: 'Add a section',
+      description: 'Adds a section at the end of a project and returns its id.',
+      inputSchema: { projectId: z.string(), name: z.string() },
+    },
+    async (args) => {
+      const s = await call<{ id: string; name: string }>('POST', '/sections', args);
+      return text(`Added section [${s.id}] ${s.name}`);
+    },
+  );
+
+  server.registerTool(
     'list_labels_and_filters',
     { title: 'Labels and saved filters', inputSchema: {}, annotations: { readOnlyHint: true } },
     async () => {

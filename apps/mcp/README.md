@@ -64,8 +64,8 @@ In `claude_desktop_config.json`:
 ## Tools
 
 `list_tasks` (with filter syntax), `get_task`, `add_task`, `update_task`, `complete_task`,
-`reopen_task`, `delete_task`, `add_comment`, `list_projects`, `list_labels_and_filters`,
-`completed_tasks`, `productivity`.
+`reopen_task`, `delete_task`, `add_comment`, `list_projects`, `add_project`, `add_section`,
+`list_labels_and_filters`, `completed_tasks`, `productivity`.
 
 ## Remote
 
