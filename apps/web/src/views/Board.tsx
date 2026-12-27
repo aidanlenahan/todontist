@@ -20,7 +20,7 @@ import {
 import type { NewCommand } from '@todontist/client';
 import { completeTasks, moveTasks, run, state } from '../actions.js';
 import { useData, useNow } from '../data.js';
-import { registerList, useDrag, type DragData, type Projection } from '../dnd.js';
+import { isTouchContextMenu, registerList, useDrag, type DragData, type Projection } from '../dnd.js';
 import { colorHex } from '../format.js';
 import { plainText } from '../markdown.js';
 import { openTask } from '../router.js';
@@ -432,6 +432,7 @@ function Card({
           onClick={onClick}
           onContextMenu={(e) => {
             e.preventDefault();
+            if (isTouchContextMenu(e)) return; // holding selects or drags
             focusTask(t.id);
             openTaskPopover('menu', { x: e.clientX, y: e.clientY }, menuTargets(t.id));
           }}

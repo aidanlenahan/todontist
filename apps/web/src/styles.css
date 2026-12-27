@@ -2961,7 +2961,7 @@ input.switch:focus-visible {
   cursor: grab;
   user-select: none;
   overflow: hidden;
-  touch-action: none;
+  touch-action: pan-x pan-y;
 }
 .cal-event:hover {
   background: color-mix(in srgb, var(--ev) 26%, var(--surface));
@@ -3266,7 +3266,7 @@ body.cal-dragging .cal-event {
   font-size: 0.86rem;
   cursor: grab;
   user-select: none;
-  touch-action: none;
+  touch-action: pan-x pan-y;
 }
 .plan-item:hover {
   background: var(--hover);
@@ -4797,6 +4797,14 @@ label.btn {
 @media (pointer: coarse) {
   .task-row {
     touch-action: pan-y;
+    /* Holding picks the task up; it shouldn't select its text or preview its links. */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* Cards don't swipe, so sideways movement scrolls the board. */
+  .board-card {
+    touch-action: pan-x pan-y;
   }
 }
 .task-row.swiping {

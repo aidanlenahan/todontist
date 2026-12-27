@@ -1,7 +1,7 @@
 /**
  * Swipe a task row sideways on touch screens: right to complete, left to schedule. Only engages when
  * the finger moves mostly sideways (vertical scrolling is untouched), and before the touch-drag hold
- * (250 ms) kicks in. The row follows the finger through the CSS variable --swipe-x, and data-swipe
+ * kicks in. The row follows the finger through the CSS variable --swipe-x, and data-swipe
  * says which action a release would run (shown by the coloured strip behind the row).
  */
 import { useEffect, useRef, type RefObject } from 'react';
