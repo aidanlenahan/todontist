@@ -66,7 +66,10 @@ export function watchErrors(page: Page) {
   page.on('console', (m) => {
     if (
       m.type() === 'error' &&
-      !/Cross-Origin|Origin-Agent|Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(m.text())
+      // "access control checks" is what WebKit calls a request cut off by reloading the page.
+      !/Cross-Origin|Origin-Agent|Failed to load resource|ERR_INTERNET_DISCONNECTED|due to access control checks/.test(
+        m.text(),
+      )
     )
       errors.push(m.text());
   });
