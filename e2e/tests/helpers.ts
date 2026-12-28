@@ -59,19 +59,20 @@ export function day(n = 0): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// The browser's own notes about requests that failed or were cut off. The last one is what WebKit says
+// when a reload interrupts a sync; it reports it as a page error.
+const NETWORK_NOISE =
+  /Cross-Origin|Origin-Agent|Failed to load resource|ERR_INTERNET_DISCONNECTED|due to access control checks/;
+
 /** Collects page errors; call check() at the end of a test. */
 export function watchErrors(page: Page) {
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  const add = (text: string) => {
+    if (!NETWORK_NOISE.test(text)) errors.push(text);
+  };
+  page.on('pageerror', (e) => add(e.message));
   page.on('console', (m) => {
-    if (
-      m.type() === 'error' &&
-      // "access control checks" is what WebKit calls a request cut off by reloading the page.
-      !/Cross-Origin|Origin-Agent|Failed to load resource|ERR_INTERNET_DISCONNECTED|due to access control checks/.test(
-        m.text(),
-      )
-    )
-      errors.push(m.text());
+    if (m.type() === 'error') add(m.text());
   });
   return { check: () => expect(errors).toEqual([]) };
 }
