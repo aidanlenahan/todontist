@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { onDay } from './rest.js';
 import { createApp } from '../app.js';
 import { loadConfig } from '../config.js';
 import { openDatabase } from '../db/database.js';
@@ -37,6 +38,17 @@ describe('REST API', () => {
     const { call } = setup();
     const t = await call('POST', '/tasks', { text: 'Review PR #1234 /nowhere tomorrow' });
     expect(t.body).toMatchObject({ content: 'Review PR #1234 /nowhere', projectName: 'Inbox' });
+  });
+
+  it('moves a date to another day at the same local time, over a clock change', () => {
+    const due = { string: '', lang: 'en', isRecurring: false };
+    const at = (date: string, timezone: string | null = null) => ({ ...due, date, timezone });
+    expect(onDay(at('2026-03-01'), '2026-04-01').date).toBe('2026-04-01');
+    expect(onDay(at('2026-03-01T09:00:00'), '2026-04-01').date).toBe('2026-04-01T09:00:00');
+    // 21:00 in New York: UTC-5 in winter, UTC-4 in summer.
+    expect(onDay(at('2026-03-02T02:00:00Z', 'America/New_York'), '2026-04-01').date).toBe(
+      '2026-04-02T01:00:00Z',
+    );
   });
 
   it('changes nothing when part of an edit is refused', async () => {

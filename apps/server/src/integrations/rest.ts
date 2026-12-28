@@ -12,6 +12,7 @@ import {
   parseQuickAdd,
   runFilter,
   type Comment,
+  type Due,
   type Filter,
   type Label,
   type Project,
@@ -33,6 +34,24 @@ class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+/** `due` on another day, keeping its time and its repeat rule. `day` is YYYY-MM-DD. */
+export function onDay(due: Due, day: string): Due {
+  if (!due.date.includes('T')) return { ...due, date: day };
+  if (!due.date.endsWith('Z') || !due.timezone) return { ...due, date: `${day}${due.date.slice(10)}` };
+  // A time fixed to a zone is stored in UTC: keep the time people there see, summer time or not.
+  const format = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: due.timezone,
+    dateStyle: 'short',
+    timeStyle: 'medium',
+  });
+  const wallClock = (ms: number) => Date.parse(`${format.format(ms).replace(' ', 'T')}Z`);
+  const old = Date.parse(due.date);
+  const wanted = Date.parse(`${day}${new Date(wallClock(old)).toISOString().slice(10)}`);
+  let at = old + (wanted - wallClock(old));
+  at += wanted - wallClock(at);
+  return { ...due, date: `${new Date(at).toISOString().slice(0, 19)}Z` };
 }
 
 export function restRoutes(db: DB, ownerId: string, engine: SyncEngine, clock?: () => Date) {
@@ -239,6 +258,47 @@ export function restRoutes(db: DB, ownerId: string, engine: SyncEngine, clock?: 
     return c.json(view(one<Task>('tasks', t.id)));
   });
 
+  // The same change to many tasks, all or none.
+  api.post('/tasks/batch', async (c) => {
+    const b = await body(
+      c,
+      z
+        .object({
+          ids: z.array(z.string()).min(1).max(100),
+          dueString: z.string().max(150).nullable().optional(),
+          priority: z.number().int().min(1).max(4).optional(),
+          projectId: z.string().optional(),
+          sectionId: z.string().optional(),
+        })
+        .strict()
+        .refine((x) => !(x.projectId && x.sectionId), 'give projectId or sectionId, not both')
+        .refine((x) => Object.keys(x).length > 1, 'give something to change'),
+    );
+    const ids = [...new Set(b.ids)];
+    const tasks = ids.map((id) => one<Task>('tasks', id));
+    const due = b.dueString === undefined ? undefined : b.dueString ? dueFrom(b.dueString) : null;
+    const cmds: { type: string; args: Record<string, unknown> }[] = [];
+    const parents = new Map(rows<Task>('tasks', 'AND parent_id IS NOT NULL').map((t) => [t.id, t.parentId]));
+    const movesWithParent = (t: Task) => {
+      for (let p = t.parentId; p; p = parents.get(p) ?? null) if (ids.includes(p)) return true;
+      return false;
+    };
+    for (const t of tasks) {
+      const update: Record<string, unknown> = {};
+      if (b.priority) update.priority = b.priority;
+      if (due !== undefined)
+        // Only a day was given: times and repeats stay.
+        update.due =
+          due && t.due && !due.isRecurring && !due.date.includes('T') ? onDay(t.due, due.date) : due;
+      if (Object.keys(update).length) cmds.push({ type: 'task_update', args: { id: t.id, ...update } });
+      const dest = b.sectionId ? { sectionId: b.sectionId } : b.projectId ? { projectId: b.projectId } : null;
+      if (dest && !movesWithParent(t)) cmds.push({ type: 'task_move', args: { id: t.id, ...dest } });
+    }
+    exec(cmds);
+    const names = projectNames();
+    return c.json({ tasks: ids.map((id) => view(one<Task>('tasks', id), names)) });
+  });
+
   api.post('/tasks/:id/close', (c) => {
     const t = one<Task>('tasks', c.req.param('id'));
     exec([{ type: 'task_close', args: { id: t.id } }]);
@@ -259,6 +319,33 @@ export function restRoutes(db: DB, ownerId: string, engine: SyncEngine, clock?: 
     const b = await body(c, z.object({ content: z.string().trim().min(1).max(16_000) }));
     const ids = exec([{ type: 'comment_add', tempId: 'c', args: { taskId: t.id, content: b.content } }]);
     return c.json(one<Comment>('comments', ids.c!), 201);
+  });
+
+  api.get('/comments', (c) => {
+    const words = (c.req.query('q') ?? '').split(/\s+/).filter(Boolean).slice(0, 12);
+    if (!words.length) throw new ApiError(400, 'q: words to find');
+    const limit = Math.min(Math.max(Number(c.req.query('limit')) || 50, 1), 200);
+    const comments = db
+      .prepare(
+        `SELECT c.id, c.task_id AS taskId, c.content, c.created_at AS createdAt, t.content AS taskContent,
+                t.checked, t.project_id AS projectId
+         FROM comments c JOIN tasks t ON t.id = c.task_id JOIN projects p ON p.id = t.project_id
+         WHERE c.owner_id = ? AND c.deleted_at IS NULL AND t.deleted_at IS NULL AND p.deleted_at IS NULL
+           ${words.map(() => `AND c.content LIKE ? ESCAPE '\\'`).join(' ')}
+         ORDER BY c.created_at DESC LIMIT ?`,
+      )
+      .all(ownerId, ...words.map((w) => `%${w.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`), limit) as {
+      projectId: string;
+      checked: number;
+    }[];
+    const names = projectNames();
+    return c.json({
+      comments: comments.map((x) => ({
+        ...x,
+        checked: !!x.checked,
+        projectName: names.get(x.projectId) ?? null,
+      })),
+    });
   });
 
   // ── Completed ──
@@ -306,6 +393,29 @@ export function restRoutes(db: DB, ownerId: string, engine: SyncEngine, clock?: 
     );
     const ids = exec([{ type: 'project_add', tempId: 'p', args: b }]);
     return c.json(one<Project>('projects', ids.p!), 201);
+  });
+  api.patch('/projects/:id', async (c) => {
+    const p = one<Project>('projects', c.req.param('id'));
+    const { parentId, archived, ...fields } = await body(
+      c,
+      z
+        .object({
+          name: z.string().trim().min(1).max(1024).optional(),
+          color: z.string().max(32).optional(),
+          viewStyle: z.enum(['list', 'board', 'calendar', 'table']).optional(),
+          isFavorite: z.boolean().optional(),
+          parentId: z.string().nullable().optional(),
+          archived: z.boolean().optional(),
+        })
+        .strict(),
+    );
+    const cmds: { type: string; args: Record<string, unknown> }[] = [];
+    if (Object.keys(fields).length) cmds.push({ type: 'project_update', args: { id: p.id, ...fields } });
+    if (parentId !== undefined) cmds.push({ type: 'project_move', args: { id: p.id, parentId } });
+    if (archived !== undefined && archived !== p.isArchived)
+      cmds.push({ type: archived ? 'project_archive' : 'project_unarchive', args: { id: p.id } });
+    if (cmds.length) exec(cmds);
+    return c.json(one<Project>('projects', p.id));
   });
   api.post('/sections', async (c) => {
     const b = await body(

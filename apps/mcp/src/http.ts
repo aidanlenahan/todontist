@@ -13,11 +13,10 @@
 import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { createApi } from './api.js';
 import { createAuthenticator, type AuthOptions, type Caller } from './auth.js';
-import { registerTools } from './tools.js';
+import { createMcpServer } from './server.js';
 
 export interface GatewayOptions {
   /** The app, e.g. http://app:3000 */
@@ -109,8 +108,7 @@ export function createGateway(opts: GatewayOptions) {
         id: null,
       });
     }
-    const server = new McpServer({ name: 'todontist', version: '0.2.0' });
-    registerTools(server, createApi({ url: upstream, token: caller.apiToken, fetchImpl: f }));
+    const server = createMcpServer(createApi({ url: upstream, token: caller.apiToken, fetchImpl: f }));
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

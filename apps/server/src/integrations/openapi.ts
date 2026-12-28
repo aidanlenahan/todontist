@@ -57,6 +57,22 @@ export const OPERATIONS: Record<string, Record<string, Op>> = {
       returns: 'Task (201)',
     },
   },
+  '/tasks/batch': {
+    post: {
+      summary: 'Make the same change to up to 100 tasks',
+      description:
+        'All or none. A `dueString` that only names a day keeps each task’s time and repeat; `null` removes the dates. Sub-tasks move with their parent.',
+      body: {
+        ids: { type: 'array', items: { type: 'string' } },
+        dueString: { type: ['string', 'null'] },
+        priority: TASK_FIELDS.priority,
+        projectId: { type: 'string' },
+        sectionId: { type: 'string' },
+      },
+      bodyExample: { ids: ['TASK_ID'], dueString: 'tomorrow' },
+      returns: '{ tasks: Task[] }',
+    },
+  },
   '/tasks/{id}': {
     get: {
       summary: 'Get a task with its comments and sub-tasks',
@@ -95,6 +111,17 @@ export const OPERATIONS: Record<string, Record<string, Op>> = {
       returns: 'Comment (201)',
     },
   },
+  '/comments': {
+    get: {
+      summary: 'Search task comments, newest first',
+      params: [
+        { name: 'q', in: 'query', description: 'Words that must all be in the comment.', required: true },
+        { name: 'limit', in: 'query', description: '1–200, default 50.' },
+      ],
+      returns:
+        '{ comments: { id, taskId, taskContent, checked, projectId, projectName, content, createdAt }[] }',
+    },
+  },
   '/completed': {
     get: {
       summary: 'Completed tasks (each repeat counts)',
@@ -122,6 +149,23 @@ export const OPERATIONS: Record<string, Record<string, Op>> = {
       },
       bodyExample: { name: 'Garden', color: 'green' },
       returns: 'Project (201)',
+    },
+  },
+  '/projects/{id}': {
+    patch: {
+      summary: 'Change a project',
+      description: '`parentId: null` makes it a top-level project. `archived` archives or brings it back.',
+      params: [{ name: 'id', in: 'path', description: 'Project id', required: true }],
+      body: {
+        name: { type: 'string' },
+        color: { type: 'string' },
+        parentId: { type: ['string', 'null'] },
+        viewStyle: { enum: ['list', 'board', 'calendar', 'table'] },
+        isFavorite: { type: 'boolean' },
+        archived: { type: 'boolean' },
+      },
+      bodyExample: { name: 'Garden', color: 'green' },
+      returns: 'Project',
     },
   },
   '/sections': {

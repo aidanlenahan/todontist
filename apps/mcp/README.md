@@ -63,9 +63,14 @@ In `claude_desktop_config.json`:
 
 ## Tools
 
-`list_tasks` (with filter syntax), `get_task`, `add_task`, `update_task`, `complete_task`,
-`reopen_task`, `delete_task`, `add_comment`, `list_projects`, `add_project`, `add_section`,
-`list_labels_and_filters`, `completed_tasks`, `productivity`.
+- **Tasks**: `list_tasks` (with filter syntax), `get_task`, `add_task`, `update_task`, `update_tasks`
+  (reschedule, move or set the priority of up to 100 at once), `complete_task`, `reopen_task`,
+  `delete_task`, `add_comment`, `search_comments`.
+- **Projects**: `list_projects`, `add_project`, `update_project`, `list_sections`, `add_section`.
+- **The rest**: `list_labels_and_filters`, `completed_tasks`, `productivity`.
+
+There is one prompt, **Weekly review** (`weekly_review`): it looks back at the week, then suggests what to
+reschedule or drop.
 
 ## Remote
 
