@@ -117,7 +117,10 @@ export function Board({
     });
 
   return (
-    <div className="board" data-board-id={boardId}>
+    <div
+      className={`board ${drag.data?.listId === boardId || drag.data?.listId === colListId ? 'dragging' : ''}`}
+      data-board-id={boardId}
+    >
       <SortableContext id={colListId} items={sectionIds} strategy={horizontalListSortingStrategy}>
         {columns.map((c) => {
           const section = sections?.find((s) => s.id === c.key) ?? null;

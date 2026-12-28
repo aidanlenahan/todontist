@@ -24,7 +24,15 @@ import { DialogHost } from './ui/dialog.js';
 import { SheetHost } from './ui/sheet.js';
 import { Icon } from './ui/icons.js';
 import { runUndoToast, Toaster } from './ui/toast.js';
-import { closeDrawerOnMobile, openQuickAdd, toggleSidebar, useUi } from './ui-state.js';
+import {
+  closeDrawerOnMobile,
+  isMobile,
+  openQuickAdd,
+  setSidebar,
+  toggleSidebar,
+  useMobile,
+  useUi,
+} from './ui-state.js';
 import {
   ActivityView,
   CompletedView,
@@ -48,6 +56,7 @@ export function App() {
   const snap = useData();
   const { route, background } = useRoute();
   const { sidebarOpen } = useUi();
+  const drawer = useMobile() && sidebarOpen;
   useThemeSetting(snap.state.settings.theme);
   useAutoTimezone();
   useShellKeys();
@@ -66,6 +75,23 @@ export function App() {
 
   useEffect(closeDrawerOnMobile, [viewRoute.name]);
 
+  // The phone's drawer: focus moves in, Esc closes it, and closing gives the focus back.
+  useEffect(() => {
+    if (!drawer) return;
+    const from = document.activeElement;
+    document.querySelector<HTMLElement>('.sidebar .nav-list a')?.focus({ preventScroll: true });
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('dialog[open], .popover')) return;
+      e.preventDefault();
+      setSidebar(false);
+    };
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('keydown', key);
+      if (from instanceof HTMLElement && isMobile()) from.focus({ preventScroll: true });
+    };
+  }, [drawer]);
+
   return (
     <DndRoot>
       <div className={`app ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
@@ -73,8 +99,8 @@ export function App() {
           Skip to content
         </a>
         <Sidebar />
-        <div className="main-col">
-          <TopBar />
+        <div className="main-col" inert={drawer || undefined}>
+          <TopBar searching={viewRoute.name === 'search'} />
           <Banners />
           <main id="main" tabIndex={-1} aria-labelledby="view-title">
             <PullToRefresh scroller={mainEl} />
@@ -83,7 +109,10 @@ export function App() {
             </div>
           </main>
         </div>
-        <MobileNav current={viewRoute} />
+        <MobileNav
+          current={viewRoute.name === 'home' ? homeRoute(snap.state.settings.homeView) : viewRoute}
+          drawer={drawer}
+        />
         <SelectionBar />
         {route.name === 'task' && <TaskModal id={route.id} />}
         <TaskPopoverHost />
@@ -150,8 +179,16 @@ function homeRoute(home: string): Route {
 
 function Banners() {
   const snap = useData();
+  const waiting = snap.pendingCount;
   return (
     <>
+      {(snap.status === 'offline' || snap.status === 'error') && (
+        <p className="offline-strip" role="status">
+          <Icon name="offline" size={14} />
+          {snap.status === 'offline' ? 'Offline' : 'Can’t reach the server'}
+          {waiting > 0 && ` · ${waiting} change${waiting === 1 ? '' : 's'} waiting`}
+        </p>
+      )}
       {snap.status === 'expired' && (
         <p className="banner banner-top" role="alert">
           Your sign-in expired. Changes are saved on this device.{' '}
@@ -182,14 +219,18 @@ function Banners() {
   );
 }
 
-function MobileNav({ current }: { current: Route }) {
+function MobileNav({ current, drawer }: { current: Route; drawer: boolean }) {
+  const tab =
+    !drawer && ['inbox', 'today', 'upcoming', 'search'].includes(current.name) ? current.name : null;
   const item = (to: Route, icon: 'inbox' | 'today' | 'upcoming' | 'search', label: string) => (
     <Link
       to={to}
-      className={`mnav-item ${current.name === to.name ? 'active' : ''}`}
-      aria-current={current.name === to.name ? 'page' : undefined}
+      className={`mnav-item ${tab === to.name ? 'active' : ''}`}
+      aria-current={tab === to.name ? 'page' : undefined}
     >
-      <Icon name={icon} />
+      <span className="mnav-pill">
+        <Icon name={icon} />
+      </span>
       <span>{label}</span>
     </Link>
   );
@@ -200,12 +241,25 @@ function MobileNav({ current }: { current: Route }) {
         {item({ name: 'today' }, 'today', 'Today')}
         {item({ name: 'upcoming', date: null }, 'upcoming', 'Upcoming')}
         {item({ name: 'search', q: '' }, 'search', 'Search')}
-        <button type="button" className="mnav-item" onClick={toggleSidebar}>
-          <Icon name="menu" />
+        <button
+          type="button"
+          className={`mnav-item ${tab ? '' : 'active'}`}
+          aria-expanded={drawer}
+          onClick={toggleSidebar}
+        >
+          <span className="mnav-pill">
+            <Icon name="menu" />
+          </span>
           <span>Browse</span>
         </button>
       </nav>
-      <button type="button" className="fab" aria-label="Add task" onClick={() => openQuickAdd()}>
+      <button
+        type="button"
+        className="fab"
+        aria-label="Add task"
+        inert={drawer || undefined}
+        onClick={() => openQuickAdd()}
+      >
         <Icon name="plus" size={26} />
       </button>
     </>

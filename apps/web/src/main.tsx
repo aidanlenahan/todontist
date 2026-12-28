@@ -4,12 +4,16 @@ import { App } from './App.js';
 import './styles.css';
 import { registerServiceWorker } from './pwa.js';
 import { handleEntryPoint } from './share.js';
+import { applyCachedTextSize } from './text-size.js';
 import { applyCachedTheme } from './theme.js';
+import { installViewport } from './viewport.js';
 import { installErrorReporting } from './errors.js';
 import { ErrorBoundary } from './ui/ErrorBoundary.js';
 
 installErrorReporting();
 applyCachedTheme();
+applyCachedTextSize();
+installViewport();
 // Home-screen shortcut or share sheet: open Quick Add (before the router reads the URL).
 handleEntryPoint();
 

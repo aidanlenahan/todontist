@@ -38,7 +38,8 @@ import { openTask } from '../router.js';
 import { focusTask, getSelection, toggleSelect, useSelection } from '../selection.js';
 import { useShortcuts } from '../keymap.js';
 import { Icon } from '../ui/icons.js';
-import { isMobile, openQuickAdd, type QuickAddDefaults } from '../ui-state.js';
+import { Popover, useAnchor } from '../ui/popover.js';
+import { openQuickAdd, useMobile, type QuickAddDefaults } from '../ui-state.js';
 import { menuTargets, openTaskPopover } from '../tasks/TaskMenu.js';
 import {
   calendarItems,
@@ -179,7 +180,9 @@ export function CalendarLayout({
   const now = useNow();
   const today = todayDate(s.settings, now);
   const [anchor, setAnchor] = useState<CivilDate>(today);
-  const range: CalRange = isMobile() && opts.calRange === 'week' ? '3day' : opts.calRange;
+  const mobile = useMobile();
+  const plan = useAnchor();
+  const range: CalRange = mobile && opts.calRange === 'week' ? '3day' : opts.calRange;
   const days = useMemo(
     () => visibleDays(range, anchor, s.settings.startDay),
     [range, anchor, s.settings.startDay],
@@ -364,12 +367,26 @@ export function CalendarLayout({
         <button
           type="button"
           className={`btn small ${opts.planOpen ? 'on' : ''}`}
-          aria-pressed={opts.planOpen}
-          onClick={() => setViewOptions(viewKey, { planOpen: !opts.planOpen })}
+          aria-pressed={mobile ? undefined : opts.planOpen}
+          onClick={mobile ? plan.toggle : () => setViewOptions(viewKey, { planOpen: !opts.planOpen })}
         >
           Plan
         </button>
       </div>
+      {plan.anchor && (
+        <Popover anchor={plan.anchor} onClose={plan.close} label="Plan" className="plan-sheet">
+          <PlanSidebar
+            tasks={tasks}
+            today={today}
+            startDrag={startDrag}
+            dropping={false}
+            onPick={(t) => {
+              plan.close();
+              openTaskPopover('schedule', plan.anchor!, [t.id]);
+            }}
+          />
+        </Popover>
+      )}
       <div className="cal-body">
         <div className="cal-main">
           {range === 'month' ? (
@@ -400,7 +417,7 @@ export function CalendarLayout({
             />
           )}
         </div>
-        {opts.planOpen && (
+        {opts.planOpen && !mobile && (
           <PlanSidebar
             tasks={tasks}
             today={today}
@@ -721,11 +738,14 @@ function PlanSidebar({
   today,
   startDrag,
   dropping,
+  onPick,
 }: {
   tasks: Task[];
   today: CivilDate;
   startDrag: EvProps['startDrag'];
   dropping: boolean;
+  /** Phones: tapping a task picks its date (there's no dragging out of a sheet). */
+  onPick?: (t: Task) => void;
 }) {
   const { state: s } = useData();
   const tz = s.settings.timezone;
@@ -741,9 +761,10 @@ function PlanSidebar({
         tabIndex={0}
         className="plan-item"
         data-task-id={t.id}
-        onPointerDown={(e) => startDrag(e, t, null, 'move')}
+        onPointerDown={onPick ? undefined : (e) => startDrag(e, t, null, 'move')}
+        onClick={onPick && (() => onPick(t))}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') openTask(t.id);
+          if (e.key === 'Enter') (onPick ?? ((x) => openTask(x.id)))(t);
         }}
       >
         <span className={`cal-check prio-${t.priority}`} aria-hidden="true" />
@@ -753,7 +774,11 @@ function PlanSidebar({
   );
   return (
     <aside className={`cal-plan ${dropping ? 'drop' : ''}`} data-cal-plan aria-label="Plan">
-      <p className="muted small">Drag tasks onto the calendar. Drop one here to remove its date.</p>
+      <p className="muted small">
+        {onPick
+          ? 'Tap a task to pick its day and time.'
+          : 'Drag tasks onto the calendar. Drop one here to remove its date.'}
+      </p>
       {overdue.length > 0 && (
         <>
           <h3>Overdue</h3>

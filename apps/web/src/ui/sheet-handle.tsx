@@ -1,12 +1,12 @@
 /**
  * The grab bar on top of a bottom sheet (phones): drag it down to close the sheet, or tap it.
- * Moves the surrounding <dialog> with the finger; past 100 px (or a quick flick) it closes.
+ * Moves the surrounding <dialog> or sheet popover with the finger; past 100 px (or a quick flick) it closes.
  */
 import { useRef } from 'react';
 
 export function SheetHandle({ onClose }: { onClose: () => void }) {
   const start = useRef<{ y: number; t: number } | null>(null);
-  const dialog = (el: HTMLElement) => el.closest('dialog');
+  const dialog = (el: HTMLElement) => el.closest<HTMLElement>('.popover-sheet, dialog');
   return (
     <button
       type="button"

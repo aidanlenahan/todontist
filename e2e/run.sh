@@ -30,7 +30,7 @@ for _ in $(seq 1 50); do
 done
 
 # Without --project: the functional suites only.
-projects=(--project desktop --project mobile)
+projects=(--project desktop --project mobile --project mobile-webkit)
 for a in "$@"; do [[ "$a" == --project* ]] && projects=(); done
 
 status=0

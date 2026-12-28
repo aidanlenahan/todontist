@@ -23,10 +23,26 @@ import { ProductivityButton } from '../productivity/Panel.js';
 import { openNotificationSettings } from './NotificationSettings.js';
 import { SearchBox } from './SearchBox.js';
 import { openPalette } from '../palette/CommandPalette.js';
-import { openQuickAdd, toggleSidebar, useUi } from '../ui-state.js';
+import { openQuickAdd, toggleSidebar, useMobile, useUi } from '../ui-state.js';
+import { TITLE_SLOT } from '../views/common.js';
 
-export function TopBar() {
+export function TopBar({ searching }: { searching: boolean }) {
   const { sidebarOpen } = useUi();
+  // Phones: the title (or, on the Search tab, the search box) and what the tab bar doesn't have.
+  if (useMobile())
+    return (
+      <header className="topbar">
+        {/* Always here: views draw their title into it. */}
+        <div id={TITLE_SLOT} className={`topbar-title ${searching ? 'sr-only' : ''}`} />
+        {searching && <SearchBox autoFocus />}
+        <div className="topbar-actions">
+          <SyncStatus />
+          <ProductivityButton />
+          <Notifications />
+          <SettingsMenu />
+        </div>
+      </header>
+    );
   return (
     <header className="topbar">
       <button

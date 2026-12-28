@@ -46,6 +46,8 @@ export function startClient(): void {
   if (started) return;
   started = true;
   void client.start();
+  // Ask the browser not to clear the offline copy (and unsent changes) when space runs low.
+  void navigator.storage?.persist?.().catch(() => false);
   window.addEventListener('online', () => void client.retry());
   window.addEventListener('offline', () => client.wentOffline());
   window.addEventListener('focus', () => void client.syncNow());

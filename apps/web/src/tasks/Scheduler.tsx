@@ -60,6 +60,7 @@ import {
 import { MiniCalendar, type DayLoad } from '../ui/calendar.js';
 import { Icon, type IconName } from '../ui/icons.js';
 import { Popover, type Anchor } from '../ui/popover.js';
+import { focusPickers } from '../ui-state.js';
 
 type Panel = 'main' | 'time' | 'repeat' | 'custom';
 
@@ -213,7 +214,7 @@ export function SchedulePopover({
     body = (
       <>
         <input
-          autoFocus
+          autoFocus={focusPickers()}
           className="schedule-input"
           placeholder={deadline ? 'Type a deadline: fri, dec 20…' : 'Type a date: fri 5pm, every mon…'}
           aria-label={deadline ? 'Deadline' : 'Date'}
@@ -343,7 +344,7 @@ function TimePanel({
         <input
           type="time"
           step={300}
-          autoFocus
+          autoFocus={focusPickers()}
           className="schedule-input"
           value={value}
           onChange={(e) => setValue(e.target.value)}

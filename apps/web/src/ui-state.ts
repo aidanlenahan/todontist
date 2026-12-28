@@ -26,6 +26,20 @@ export interface QuickAddDefaults {
 
 const MOBILE = '(max-width: 767px)';
 export const isMobile = () => typeof matchMedia !== 'undefined' && matchMedia(MOBILE).matches;
+/** Re-renders when the window crosses the phone width. */
+export const useMobile = () =>
+  useSyncExternalStore(
+    (l) => {
+      const mq = matchMedia(MOBILE);
+      mq.addEventListener('change', l);
+      return () => mq.removeEventListener('change', l);
+    },
+    isMobile,
+    () => false,
+  );
+/** Fields in pickers only take the focus by themselves when that doesn't open a keyboard over them. */
+export const focusPickers = () =>
+  typeof matchMedia === 'undefined' || !matchMedia('(pointer: coarse)').matches;
 
 function initialSidebar(): boolean {
   if (isMobile()) return false;

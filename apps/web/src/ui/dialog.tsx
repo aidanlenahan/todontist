@@ -113,7 +113,7 @@ function DialogView({ req }: { req: Request }) {
           <label className="field">
             <span>{req.label}</span>
             <input
-              autoFocus
+              data-autofocus
               value={value}
               onChange={(e) => setValue(e.target.value)}
               maxLength={req.allowEmpty ? 2000 : 120}
@@ -127,7 +127,7 @@ function DialogView({ req }: { req: Request }) {
           <button
             type="submit"
             className={`btn ${req.kind === 'confirm' && req.danger ? 'btn-danger' : 'btn-primary'}`}
-            autoFocus={req.kind === 'confirm'}
+            data-autofocus={req.kind === 'confirm' && !req.danger ? true : undefined}
             disabled={req.kind === 'prompt' && !value.trim() && !req.allowEmpty}
           >
             {req.confirmLabel}
@@ -136,6 +136,40 @@ function DialogView({ req }: { req: Request }) {
       </form>
     </Modal>
   );
+}
+
+// ── The open modals, topmost last ─────────────────────────────────────────
+
+let stack: HTMLDialogElement[] = [];
+const stackListeners = new Set<() => void>();
+const setStack = (next: HTMLDialogElement[]) => {
+  stack = next;
+  stackListeners.forEach((l) => l());
+};
+
+/** The modal on top, or null. Only things inside it can be seen above it or tapped. */
+export const useTopModal = () =>
+  useSyncExternalStore(
+    (l) => {
+      stackListeners.add(l);
+      return () => stackListeners.delete(l);
+    },
+    () => stack.at(-1) ?? null,
+  );
+
+/** Whether a point is outside a box: a press on the dialog's own padding is not on its backdrop. */
+export const isOutside = (
+  r: { left: number; right: number; top: number; bottom: number },
+  x: number,
+  y: number,
+): boolean => x < r.left || x > r.right || y < r.top || y > r.bottom;
+
+/** Focuses the field marked data-autofocus, with the caret at its end. */
+function focusFirst(d: HTMLDialogElement): void {
+  const el = d.querySelector<HTMLElement>('[data-autofocus]');
+  if (!el) return;
+  el.focus();
+  if (el instanceof HTMLTextAreaElement) el.setSelectionRange(el.value.length, el.value.length);
 }
 
 /** A <dialog> shown modally; a click on the backdrop or Esc calls onClose. */
@@ -153,8 +187,15 @@ export function Modal({
   const inner = useRef<HTMLDialogElement | null>(null);
   useEffect(() => {
     const d = inner.current;
-    if (d && !d.open) d.showModal();
-    return () => d?.close();
+    if (!d) return;
+    if (!d.open) d.showModal();
+    setStack([...stack.filter((x) => x !== d), d]);
+    // Children mount before the dialog opens, so their own focus() calls come too early.
+    focusFirst(d);
+    return () => {
+      setStack(stack.filter((x) => x !== d));
+      d.close();
+    };
   }, []);
   return (
     <dialog
@@ -166,7 +207,8 @@ export function Modal({
         onClose();
       }}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target !== e.currentTarget) return;
+        if (isOutside(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY)) onClose();
       }}
     >
       {children}

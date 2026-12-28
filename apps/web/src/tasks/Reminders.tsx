@@ -15,6 +15,7 @@ import { MiniCalendar } from '../ui/calendar.js';
 import { Icon } from '../ui/icons.js';
 import { Popover, useAnchor, type Anchor } from '../ui/popover.js';
 import { describeDue } from './Scheduler.js';
+import { focusPickers } from '../ui-state.js';
 
 export function describeOffset(m: number): string {
   if (m === 0) return 'At the time of the task';
@@ -152,7 +153,7 @@ export function ReminderPopover({
       {tab === 'time' ? (
         <div role="tabpanel" className="sched-panel">
           <input
-            autoFocus
+            autoFocus={focusPickers()}
             className="schedule-input"
             placeholder="Type: tomorrow 9am, every day 8:30am…"
             aria-label="Reminder date and time"

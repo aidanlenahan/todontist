@@ -1,4 +1,9 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useMobile } from '../ui-state.js';
+
+/** Where the top bar shows the view's title on phones. */
+export const TITLE_SLOT = 'topbar-title';
 
 export function ViewHeader({
   title,
@@ -11,11 +16,21 @@ export function ViewHeader({
   actions?: ReactNode;
   icon?: ReactNode;
 }) {
+  const mobile = useMobile();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setSlot(mobile ? document.getElementById(TITLE_SLOT) : null), [mobile]);
+  const heading = (
+    <>
+      {icon}
+      <h1 id="view-title">{title}</h1>
+    </>
+  );
+  if (slot && !subtitle && !actions) return createPortal(heading, slot);
   return (
     <header className="view-head">
+      {slot && createPortal(heading, slot)}
       <div className="view-title">
-        {icon}
-        <h1 id="view-title">{title}</h1>
+        {!slot && heading}
         {subtitle && <span className="view-sub">{subtitle}</span>}
       </div>
       {actions && <div className="view-actions">{actions}</div>}

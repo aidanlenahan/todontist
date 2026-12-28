@@ -1,5 +1,7 @@
 /** Toasts: short status messages, optionally with one action (Undo). Announced politely. */
 import { useEffect, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { useTopModal } from './dialog.js';
 
 export interface Toast {
   id: number;
@@ -53,13 +55,16 @@ const subscribe = (l: () => void) => {
 
 export function Toaster() {
   const list = useSyncExternalStore(subscribe, () => toasts);
-  return (
+  // An open <dialog> covers and blocks everything outside it, so the toasts move into the top one.
+  const modal = useTopModal();
+  const box = (
     <div className="toaster" role="status" aria-live="polite">
       {list.map((t) => (
         <ToastItem key={t.id} toast={t} />
       ))}
     </div>
   );
+  return modal ? createPortal(box, modal) : box;
 }
 
 function ToastItem({ toast }: { toast: Toast }) {

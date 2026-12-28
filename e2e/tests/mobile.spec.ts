@@ -1,7 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { day, freshStart, serverState, sync, taskNames, watchErrors } from './helpers.js';
 
-test('@mobile add with the + button and complete with a swipe', async ({ page }) => {
+const REAL_TOUCH = 'real touch input goes through Chrome’s DevTools protocol';
+
+test('@mobile add with the + button and complete with a swipe', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', REAL_TOUCH);
   const errors = watchErrors(page);
   await freshStart(page);
   await sync(page, [{ type: 'task_add', args: { content: 'Swipe me' } }]);
@@ -59,7 +62,11 @@ async function slide(page: Page, target: Locator, rest: number, dx: number, dy: 
   return dragging > 0;
 }
 
-test('@mobile sliding a list scrolls it, even after a short rest; holding drags', async ({ page }) => {
+test('@mobile sliding a list scrolls it, even after a short rest; holding drags', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', REAL_TOUCH);
   await freshStart(page);
   await sync(
     page,
@@ -87,7 +94,11 @@ test('@mobile sliding a list scrolls it, even after a short rest; holding drags'
   expect(await slide(page, first, 800, 0, 150)).toBe(true);
 });
 
-test('@mobile boards and calendars scroll when the finger starts on a task', async ({ page }) => {
+test('@mobile boards and calendars scroll when the finger starts on a task', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', REAL_TOUCH);
   await freshStart(page);
   const ids = await sync(page, [
     { type: 'project_add', tempId: 'b', args: { name: 'Board', viewStyle: 'board' } },

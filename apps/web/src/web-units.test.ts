@@ -3,6 +3,9 @@ import { getProjection, INDENT_PX, type FlatItem } from './dnd.js';
 import { parseRoute, routePath, type Route } from './router.js';
 import { formatTheme, parseTheme } from './theme.js';
 import { dueChip, longDate, relativeDay, shortDate } from './format.js';
+import { parseTextSize } from './text-size.js';
+import { isOutside } from './ui/dialog.js';
+import { keyboardInset } from './viewport.js';
 import { DEFAULT_SETTINGS } from '@todontist/sync';
 
 describe('routes', () => {
@@ -35,6 +38,38 @@ describe('routes', () => {
       const [path, search = ''] = p.split('?');
       expect(parseRoute(path!, search ? `?${search}` : '')).toEqual(route);
     }
+  });
+});
+
+describe('keyboard inset', () => {
+  const page = 800;
+  it('is what the keyboard covers at the bottom', () => {
+    expect(keyboardInset({ page, height: 500, top: 0, scale: 1 })).toBe(300);
+    // iOS slid the page up by 100: that much less is covered.
+    expect(keyboardInset({ page, height: 500, top: 100, scale: 1 })).toBe(200);
+  });
+  it('ignores browser bars and zooming', () => {
+    expect(keyboardInset({ page, height: 750, top: 0, scale: 1 })).toBe(0);
+    expect(keyboardInset({ page, height: 400, top: 0, scale: 2 })).toBe(0);
+    expect(keyboardInset({ page, height: 820, top: 0, scale: 1 })).toBe(0);
+  });
+});
+
+describe('dialog backdrop', () => {
+  const box = { left: 10, right: 110, top: 20, bottom: 220 };
+  it('counts only presses outside the box, not on its padding', () => {
+    expect(isOutside(box, 12, 22)).toBe(false);
+    expect(isOutside(box, 110, 220)).toBe(false);
+    expect(isOutside(box, 5, 100)).toBe(true);
+    expect(isOutside(box, 50, 221)).toBe(true);
+  });
+});
+
+describe('text size', () => {
+  it('falls back to the default', () => {
+    expect(parseTextSize('large')).toBe('large');
+    expect(parseTextSize('huge')).toBe('default');
+    expect(parseTextSize(null)).toBe('default');
   });
 });
 

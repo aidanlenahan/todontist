@@ -1,10 +1,13 @@
 /**
  * Popovers and menus rendered in a portal, positioned next to an anchor element or a point
- * (context menus). Outside click and Esc close them; menus get arrow-key navigation.
+ * (context menus). On phones they are sheets at the bottom of the screen. Outside click and Esc close them; menus get arrow-key navigation.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useMobile } from '../ui-state.js';
+import { visibleArea } from '../viewport.js';
 import { Icon, type IconName } from './icons.js';
+import { SheetHandle } from './sheet-handle.js';
 
 export type Anchor = HTMLElement | { x: number; y: number };
 
@@ -31,11 +34,13 @@ export function Popover({
   role?: 'dialog' | 'menu' | 'listbox';
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+  const sheet = useMobile();
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
 
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || sheet) return;
     const place = () => {
       const r = anchorRect(anchor);
       const w = el.offsetWidth;
@@ -43,12 +48,13 @@ export function Popover({
       let left =
         placement === 'bottom-end' ? r.right - w : placement === 'right-start' ? r.right + 4 : r.left;
       let top = placement === 'right-start' ? r.top : r.bottom + 4;
-      if (left + w > innerWidth - 8) left = Math.max(8, innerWidth - w - 8);
-      if (left < 8) left = 8;
-      if (top + h > innerHeight - 8) {
+      const area = visibleArea();
+      if (left + w > area.right - 8) left = area.right - w - 8;
+      if (left < area.left + 8) left = area.left + 8;
+      if (top + h > area.bottom - 8) {
         const above = (anchor instanceof HTMLElement ? r.top : top) - h - 4;
         // Neither below nor above fits: pin to the bottom edge (content scrolls).
-        top = above >= 8 ? above : Math.max(8, innerHeight - h - 8);
+        top = above >= area.top + 8 ? above : Math.max(area.top + 8, area.bottom - h - 8);
       }
       setPos((p) => (p && p.top === top && p.left === left ? p : { top, left }));
     };
@@ -56,13 +62,24 @@ export function Popover({
     // Panels inside (scheduler time/repeat views) change the size: keep it on screen.
     const ro = new ResizeObserver(place);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [anchor, placement]);
+    window.visualViewport?.addEventListener('resize', place);
+    return () => {
+      ro.disconnect();
+      window.visualViewport?.removeEventListener('resize', place);
+    };
+  }, [anchor, placement, sheet]);
+
+  // A sheet covers what opened it, so it takes the focus even when no field in it does.
+  useEffect(() => {
+    const el = ref.current;
+    if (sheet && el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+  }, [sheet]);
 
   useEffect(() => {
     const down = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (ref.current?.contains(t)) return;
+      // The backdrop closes on click: closing on press would let the click land on what's under it.
+      if (ref.current?.contains(t) || backdrop.current?.contains(t)) return;
       if (anchor instanceof HTMLElement && anchor.contains(t)) return;
       onClose();
     };
@@ -85,6 +102,31 @@ export function Popover({
 
   // Inside an open <dialog> the portal must live in the dialog to stay in the top layer.
   const host = (anchor instanceof HTMLElement && anchor.closest('dialog')) || document.body;
+  if (sheet)
+    return createPortal(
+      <>
+        <div
+          ref={backdrop}
+          className="popover-backdrop"
+          aria-hidden="true"
+          onClick={(e) => {
+            e.stopPropagation(); // through the portal it would reach the row that opened the sheet
+            onClose();
+          }}
+        />
+        <div
+          ref={ref}
+          tabIndex={-1}
+          className={`popover popover-sheet ${className ?? ''}`}
+          role={role}
+          aria-label={label}
+        >
+          <SheetHandle onClose={onClose} />
+          {children}
+        </div>
+      </>,
+      host,
+    );
   return createPortal(
     <div
       ref={ref}

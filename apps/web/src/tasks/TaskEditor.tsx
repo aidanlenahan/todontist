@@ -296,6 +296,7 @@ export function TaskEditor({
           ref={ref}
           // Sized by the mirror underneath (absolutely positioned over it).
           rows={1}
+          data-autofocus={autoFocus || undefined}
           value={text}
           aria-label="Task name"
           aria-autocomplete="list"

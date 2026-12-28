@@ -25,6 +25,8 @@ export default defineConfig({
       grepInvert: /@mobile|@perf/,
     },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, grep: /@mobile/ },
+    // The iPhone's engine. Runs in CI and in e2e/run.sh.
+    { name: 'mobile-webkit', use: { ...devices['iPhone 15'] }, grep: /@mobile/ },
     // Only when asked: e2e/run.sh --project perf
     {
       name: 'perf',

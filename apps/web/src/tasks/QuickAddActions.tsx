@@ -17,6 +17,7 @@ import { Popover, useAnchor, type Anchor } from '../ui/popover.js';
 import { LabelPopover, PriorityPopover } from './pickers.js';
 import { append, dayPhrase, removeRange, setToken } from './qa-text.js';
 import { describeDue, useDayLoads } from './Scheduler.js';
+import { focusPickers } from '../ui-state.js';
 
 /** Highlight types shown on a button (single values only) rather than in the recognised row. */
 const SINGLE: Partial<Record<ChipId, HighlightType>> = {
@@ -309,7 +310,7 @@ function DatePop({
       className="schedule-pop"
     >
       <input
-        autoFocus
+        autoFocus={focusPickers()}
         className="schedule-input"
         placeholder={deadline ? 'Type a deadline: fri, dec 20…' : 'Type a date: fri 5pm, every mon…'}
         aria-label={deadline ? 'Deadline' : 'Date'}
@@ -384,7 +385,7 @@ function ReminderPop({
   return (
     <Popover anchor={anchor} onClose={onClose} label="Reminder">
       <input
-        autoFocus
+        autoFocus={focusPickers()}
         className="schedule-input"
         placeholder="Type a time: fri 8am, 2h…"
         aria-label="Reminder time"

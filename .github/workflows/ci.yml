@@ -38,7 +38,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: pnpm --filter @todontist/e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @todontist/e2e exec playwright install --with-deps chromium webkit
       - name: Start a throwaway server
         run: |
           mkdir -p "$RUNNER_TEMP/e2e-data"

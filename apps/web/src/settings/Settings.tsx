@@ -19,6 +19,9 @@ import { rowsToCsv } from '../templates/csv.js';
 import { ACCENTS, formatTheme, parseTheme, type Theme } from '../theme.js';
 import { confirmDialog, Modal } from '../ui/dialog.js';
 import { Icon, type IconName } from '../ui/icons.js';
+import { SheetHandle } from '../ui/sheet-handle.js';
+import { useMobile } from '../ui-state.js';
+import { setTextSize, TEXT_SIZES, useTextSize } from '../text-size.js';
 import { openSheet } from '../ui/sheet.js';
 import { showToast } from '../ui/toast.js';
 import {
@@ -52,7 +55,7 @@ export type SettingsSection =
 
 const SECTIONS: { id: SettingsSection; label: string; icon: IconName }[] = [
   { id: 'general', label: 'General', icon: 'settings' },
-  { id: 'theme', label: 'Theme', icon: 'sun' },
+  { id: 'theme', label: 'Theme & text size', icon: 'sun' },
   { id: 'sidebar', label: 'Sidebar', icon: 'sidebar' },
   { id: 'quick-add', label: 'Quick Add', icon: 'plus' },
   { id: 'notifications', label: 'Reminders & notifications', icon: 'bell' },
@@ -65,7 +68,8 @@ const SECTIONS: { id: SettingsSection; label: string; icon: IconName }[] = [
 ];
 
 let open = false;
-export function openSettings(section: SettingsSection = 'general'): void {
+/** Phones start on the list of sections unless one is asked for. */
+export function openSettings(section?: SettingsSection): void {
   if (open) return;
   open = true;
   openSheet((close) => (
@@ -81,9 +85,72 @@ export function openSettings(section: SettingsSection = 'general'): void {
 
 const patch = (args: SettingsPatch) => run({ type: 'settings_update', args }, { toast: false, undo: false });
 
-function SettingsDialog({ initial, onClose }: { initial: SettingsSection; onClose: () => void }) {
-  const [section, setSection] = useState<SettingsSection>(initial);
-  const current = SECTIONS.find((s) => s.id === section)!;
+/** The phone's list: everyday settings first, the ones better done at a desk under Advanced. */
+const PHONE_GROUPS: { title?: string; ids: SettingsSection[] }[] = [
+  { ids: ['general', 'theme', 'notifications', 'quick-add', 'productivity', 'sidebar'] },
+  { title: 'Advanced', ids: ['integrations', 'data', 'backups', 'shortcuts'] },
+  { ids: ['about'] },
+];
+
+function SettingsDialog({ initial, onClose }: { initial?: SettingsSection; onClose: () => void }) {
+  const mobile = useMobile();
+  const [chosen, setSection] = useState<SettingsSection | null>(initial ?? null);
+  const section = chosen ?? (mobile ? null : 'general');
+  const current = SECTIONS.find((s) => s.id === section);
+  const close = (
+    <button type="button" className="icon-btn" aria-label="Close settings" onClick={onClose}>
+      <Icon name="close" />
+    </button>
+  );
+  if (mobile)
+    return (
+      <Modal label="Settings" onClose={onClose} className="settings-dialog">
+        <SheetHandle onClose={onClose} />
+        <div className="settings-main">
+          <div className="settings-head">
+            {current && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Back to all settings"
+                onClick={() => setSection(null)}
+              >
+                <Icon name="chevronLeft" />
+              </button>
+            )}
+            <h3>{current?.label ?? 'Settings'}</h3>
+            {close}
+          </div>
+          <div className="settings-body" key={section ?? 'list'}>
+            {section ? (
+              <SectionBody section={section} onClose={onClose} />
+            ) : (
+              <nav aria-label="Settings sections">
+                {PHONE_GROUPS.map((g, i) => (
+                  <div key={i} className="settings-group">
+                    {g.title && <h4>{g.title}</h4>}
+                    <ul>
+                      {g.ids.map((id) => {
+                        const s = SECTIONS.find((x) => x.id === id)!;
+                        return (
+                          <li key={id}>
+                            <button type="button" onClick={() => setSection(id)}>
+                              <Icon name={s.icon} size={18} />
+                              <span>{s.label}</span>
+                              <Icon name="chevronRight" size={16} />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </nav>
+            )}
+          </div>
+        </div>
+      </Modal>
+    );
   return (
     <Modal label="Settings" onClose={onClose} className="settings-dialog">
       <nav className="settings-nav" aria-label="Settings sections">
@@ -105,28 +172,34 @@ function SettingsDialog({ initial, onClose }: { initial: SettingsSection; onClos
           ))}
         </ul>
       </nav>
-      <div className="settings-main" role="tabpanel" aria-label={current.label}>
+      <div className="settings-main" role="tabpanel" aria-label={current!.label}>
         <div className="settings-head">
-          <h3>{current.label}</h3>
-          <button type="button" className="icon-btn" aria-label="Close settings" onClick={onClose}>
-            <Icon name="close" />
-          </button>
+          <h3>{current!.label}</h3>
+          {close}
         </div>
         <div className="settings-body">
-          {section === 'general' && <General />}
-          {section === 'theme' && <ThemeSection />}
-          {section === 'sidebar' && <SidebarSection />}
-          {section === 'quick-add' && <QuickAddSection />}
-          {section === 'notifications' && <NotificationSettingsBody />}
-          {section === 'productivity' && <Productivity />}
-          {section === 'shortcuts' && <Shortcuts />}
-          {section === 'integrations' && <Integrations />}
-          {section === 'backups' && <Backups />}
-          {section === 'data' && <DataSection onClose={onClose} />}
-          {section === 'about' && <About />}
+          <SectionBody section={section!} onClose={onClose} />
         </div>
       </div>
     </Modal>
+  );
+}
+
+function SectionBody({ section, onClose }: { section: SettingsSection; onClose: () => void }) {
+  return (
+    <>
+      {section === 'general' && <General />}
+      {section === 'theme' && <ThemeSection />}
+      {section === 'sidebar' && <SidebarSection />}
+      {section === 'quick-add' && <QuickAddSection />}
+      {section === 'notifications' && <NotificationSettingsBody />}
+      {section === 'productivity' && <Productivity />}
+      {section === 'shortcuts' && <Shortcuts />}
+      {section === 'integrations' && <Integrations />}
+      {section === 'backups' && <Backups />}
+      {section === 'data' && <DataSection onClose={onClose} />}
+      {section === 'about' && <About />}
+    </>
   );
 }
 
@@ -382,6 +455,7 @@ function General() {
 // ── Theme ──────────────────────────────────────────────────────────────────
 
 function ThemeSection() {
+  const textSize = useTextSize();
   const { state } = useData();
   const theme = parseTheme(state.settings.theme);
   const setTheme = (t: Theme) => patch({ theme: formatTheme(t) });
@@ -399,6 +473,22 @@ function ThemeSection() {
               onClick={() => setTheme({ ...theme, mode: m })}
             >
               {m === 'auto' ? 'Auto' : m === 'light' ? 'Light' : 'Dark'}
+            </button>
+          ))}
+        </div>
+      </Row>
+      <Row label="Text size" hint="Only on this device.">
+        <div className="segmented" role="radiogroup" aria-label="Text size">
+          {TEXT_SIZES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="radio"
+              aria-checked={textSize === t.id}
+              className={textSize === t.id ? 'on' : ''}
+              onClick={() => setTextSize(t.id)}
+            >
+              {t.label}
             </button>
           ))}
         </div>

@@ -42,7 +42,8 @@ export function applyTheme(t: Theme): void {
   const dark = t.mode === 'dark' || (t.mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   root.style.colorScheme = dark ? 'dark' : 'light';
   const bar = getComputedStyle(root).getPropertyValue('--surface').trim();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar || '#ffffff');
+  for (const m of document.querySelectorAll('meta[name="theme-color"]'))
+    m.setAttribute('content', bar || '#ffffff');
   try {
     localStorage.setItem(STORAGE_KEY, formatTheme(t));
   } catch {

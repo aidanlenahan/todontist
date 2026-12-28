@@ -10,6 +10,7 @@ import { useData } from '../data.js';
 import { colorHex } from '../format.js';
 import { Icon } from '../ui/icons.js';
 import { Popover, type Anchor } from '../ui/popover.js';
+import { focusPickers } from '../ui-state.js';
 
 // ── Move ─────────────────────────────────────────────────────────────────
 
@@ -97,7 +98,7 @@ export function MovePopover({
   return (
     <Popover anchor={anchor} onClose={onClose} label="Move to" className="move-pop">
       <input
-        autoFocus
+        autoFocus={focusPickers()}
         className="schedule-input"
         placeholder="Move to project or section…"
         aria-label="Find a project"
@@ -221,7 +222,7 @@ export function LabelPopover({
   return (
     <Popover anchor={anchor} onClose={onClose} label="Labels" className="label-pop">
       <input
-        autoFocus
+        autoFocus={focusPickers()}
         className="schedule-input"
         placeholder="Type a label"
         aria-label="Find or create a label"

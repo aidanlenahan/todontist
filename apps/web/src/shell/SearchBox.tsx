@@ -20,7 +20,7 @@ interface Option {
   go: () => void;
 }
 
-export function SearchBox() {
+export function SearchBox({ autoFocus = false }: { autoFocus?: boolean }) {
   const { route } = useRoute();
   const { state } = useData();
   const [q, setQ] = useState(route.name === 'search' ? route.q : '');
@@ -130,6 +130,8 @@ export function SearchBox() {
       <Icon name="search" size={16} />
       <input
         ref={input}
+        // Not when coming back to results: the keyboard would cover them.
+        autoFocus={autoFocus && !q}
         id="global-search"
         type="search"
         placeholder="Search"
