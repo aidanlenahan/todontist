@@ -28,7 +28,8 @@ jobs:
 
   e2e:
     needs: check
-    runs-on: ubuntu-latest
+    # This Playwright version can't install WebKit on newer Ubuntus (e2e/run.sh uses noble too).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
