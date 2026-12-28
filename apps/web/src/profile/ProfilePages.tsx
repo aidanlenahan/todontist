@@ -7,7 +7,7 @@ import { apiFetch } from '../api.js';
 import { useData } from '../data.js';
 import { colorHex, longDate, monthShort, plural, WEEKDAYS_SHORT } from '../format.js';
 import { Link, navigate, type Route } from '../router.js';
-import { openSettings } from '../settings/Settings.js';
+import { openSettings } from '../dialogs.js';
 import { Bars, KarmaLine, type Bar } from '../productivity/charts.js';
 import { sourceName, useProductivity } from '../productivity/store.js';
 import { ViewHeader, useTitle } from '../views/common.js';

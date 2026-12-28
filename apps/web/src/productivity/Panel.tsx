@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useData } from '../data.js';
 import { colorHex, longDate, monthShort, plural, WEEKDAYS_SHORT } from '../format.js';
 import { navigate } from '../router.js';
-import { openSettings } from '../settings/Settings.js';
+import { openSettings } from '../dialogs.js';
 import { Icon } from '../ui/icons.js';
 import { Popover, useAnchor } from '../ui/popover.js';
 import { showToast } from '../ui/toast.js';

@@ -1,16 +1,13 @@
 /** The app shell: sidebar, top bar, the routed view, task modal, Quick Add, toasts and dialogs. */
-import { useEffect } from 'react';
-import { KarmaView, ProfileView, StatsView } from './profile/ProfilePages.js';
+import { lazy, Suspense, useEffect } from 'react';
 import { client, signInAgain, startClient, useData } from './data.js';
 import { DndRoot } from './dnd.js';
-import { openPalette } from './palette/CommandPalette.js';
+import { openPalette, openSettings, openShortcutsHelp, openTemplates } from './dialogs.js';
 import { installKeyboard } from './keyboard.js';
 import { setOverridesSource, useShortcuts, type Overrides } from './keymap.js';
-import { ChordIndicator, KEYMAP_VIEW_KEY, openShortcutsHelp } from './shell/ShortcutsHelp.js';
+import { ChordIndicator, KEYMAP_VIEW_KEY } from './shell/Shortcut.js';
 import { CelebrationHost } from './productivity/Panel.js';
 import { PullToRefresh } from './shell/PullToRefresh.js';
-import { openSettings } from './settings/Settings.js';
-import { openTemplates } from './templates/TemplatesDialog.js';
 import { backgroundRoute, Link, navigate, useRoute, type Route } from './router.js';
 import { Sidebar } from './shell/Sidebar.js';
 import { TopBar } from './shell/TopBar.js';
@@ -37,7 +34,6 @@ import {
   ActivityView,
   CompletedView,
   FilterView,
-  FiltersLabelsView,
   LabelView,
   NotFound,
   ProjectView,
@@ -45,6 +41,13 @@ import {
   TodayView,
   UpcomingView,
 } from './views/views.js';
+
+const FiltersLabelsView = lazy(() =>
+  import('./views/FiltersLabels.js').then((m) => ({ default: m.FiltersLabelsView })),
+);
+const ProfileView = lazy(() => import('./profile/ProfilePages.js').then((m) => ({ default: m.ProfileView })));
+const StatsView = lazy(() => import('./profile/ProfilePages.js').then((m) => ({ default: m.StatsView })));
+const KarmaView = lazy(() => import('./profile/ProfilePages.js').then((m) => ({ default: m.KarmaView })));
 
 export function App() {
   useEffect(() => {
@@ -105,7 +108,9 @@ export function App() {
           <main id="main" tabIndex={-1} aria-labelledby="view-title">
             <PullToRefresh scroller={mainEl} />
             <div className="view">
-              <View route={viewRoute} />
+              <Suspense fallback={null}>
+                <View route={viewRoute} />
+              </Suspense>
             </div>
           </main>
         </div>

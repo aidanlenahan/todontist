@@ -2,7 +2,7 @@
  * Keyboard shortcuts overlay (?): every shortcut by group, searchable, with remapping. Custom keys
  * are synced in view_options under KEYMAP_VIEW_KEY as { [shortcutId]: string[] }.
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { run } from '../actions.js';
 import { client, useData } from '../data.js';
 import {
@@ -11,8 +11,6 @@ import {
   displayBinding,
   findConflicts,
   isModifierOnly,
-  keysFor,
-  onChordChange,
   SHORTCUTS,
   shortcutDef,
   type Overrides,
@@ -22,8 +20,7 @@ import { fold } from '../search/match.js';
 import { Modal } from '../ui/dialog.js';
 import { Icon } from '../ui/icons.js';
 import { openSheet } from '../ui/sheet.js';
-
-export const KEYMAP_VIEW_KEY = 'keymap';
+import { Binding, KEYMAP_VIEW_KEY } from './Shortcut.js';
 
 let open = false;
 export function openShortcutsHelp(): void {
@@ -67,48 +64,6 @@ function setKeys(id: string, keys: string[]): void {
   else next[id] = keys;
   saveOverrides(next);
 }
-
-/** Keys rendered as <kbd>s: "g i" shows as G then I. */
-export function Binding({ binding }: { binding: string }) {
-  return (
-    <span className="binding">
-      {displayBinding(binding).map((step, i) => (
-        <span key={i} className="binding-step">
-          {i > 0 && <span className="binding-then">then</span>}
-          {step.map((k, j) => (
-            <kbd key={j}>{k}</kbd>
-          ))}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** The first key of a shortcut, for hints in menus and the palette. */
-export function ShortcutHint({ id }: { id: string }) {
-  useData(); // re-render when the keymap changes
-  const first = keysFor(id)[0];
-  return first ? <Binding binding={first} /> : null;
-}
-
-/** "G…" badge while the first key of a chord is waiting for the second. */
-export function ChordIndicator() {
-  const key = useSyncExternalStore(
-    (cb) => onChordChange(cb),
-    () => pendingChord,
-    () => null,
-  );
-  if (!key) return null;
-  return (
-    <div className="chord-indicator" role="status">
-      <kbd>{displayBinding(key)[0]?.join('+')}</kbd> …
-    </div>
-  );
-}
-let pendingChord: string | null = null;
-onChordChange((k) => {
-  pendingChord = k;
-});
 
 export const GROUPS: ShortcutDef['group'][] = [
   'General',

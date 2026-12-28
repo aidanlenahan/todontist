@@ -17,12 +17,9 @@ import { Icon } from '../ui/icons.js';
 import { Popover, useAnchor } from '../ui/popover.js';
 import { showToast } from '../ui/toast.js';
 import { shortcutText } from '../keymap.js';
-import { openShortcutsHelp } from './ShortcutsHelp.js';
-import { openSettings } from '../settings/Settings.js';
+import { openNotificationSettings, openPalette, openSettings, openShortcutsHelp } from '../dialogs.js';
 import { ProductivityButton } from '../productivity/Panel.js';
-import { openNotificationSettings } from './NotificationSettings.js';
 import { SearchBox } from './SearchBox.js';
-import { openPalette } from '../palette/CommandPalette.js';
 import { openQuickAdd, toggleSidebar, useMobile, useUi } from '../ui-state.js';
 import { TITLE_SLOT } from '../views/common.js';
 

@@ -35,7 +35,7 @@ import { useData, useNow } from '../data.js';
 import { colorHex, formatTimeOfDay, monthShort, todayDate, WEEKDAYS_SHORT, weekdayName } from '../format.js';
 import { plainText } from '../markdown.js';
 import { openTask } from '../router.js';
-import { focusTask, getSelection, toggleSelect, useSelection } from '../selection.js';
+import { focusTask, getSelection, toggleSelect, useTaskSelection } from '../selection.js';
 import { useShortcuts } from '../keymap.js';
 import { Icon } from '../ui/icons.js';
 import { Popover, useAnchor } from '../ui/popover.js';
@@ -448,20 +448,20 @@ function EventChip({
   resizeTo,
 }: EvProps & { item: CalItem; style?: React.CSSProperties; timed?: boolean; resizeTo?: number }) {
   const { state: s } = useData();
-  const sel = useSelection();
   const t = item.task;
+  const sel = useTaskSelection(t.id);
   const color = itemColor(t, opts.calColor);
   const label = plainText(t.content);
   const time =
     item.start !== null
       ? formatTimeOfDay({ h: Math.floor(item.start / 60), mi: item.start % 60 }, s.settings.timeFormat)
       : null;
-  const selected = !item.occurrence && sel.selected.has(t.id);
+  const selected = !item.occurrence && sel.selected;
   return (
     <div
       role="button"
       tabIndex={0}
-      className={`cal-event ${timed ? 'timed' : ''} ${timed && (resizeTo ?? item.duration) <= 45 ? 'short' : ''} ${item.occurrence ? 'occurrence' : ''} ${selected ? 'selected' : ''} ${sel.focused === t.id && !item.occurrence ? 'focused' : ''}`}
+      className={`cal-event ${timed ? 'timed' : ''} ${timed && (resizeTo ?? item.duration) <= 45 ? 'short' : ''} ${item.occurrence ? 'occurrence' : ''} ${selected ? 'selected' : ''} ${sel.focused && !item.occurrence ? 'focused' : ''}`}
       style={{ ...style, ['--ev' as string]: color, ...(resizeTo ? { height: resizeTo * PX_PER_MIN } : {}) }}
       data-task-id={item.occurrence ? undefined : t.id}
       title={`${time ? `${time} · ` : ''}${label}${item.occurrence ? ' (repeats)' : ''}`}

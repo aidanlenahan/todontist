@@ -2,7 +2,7 @@
  * Renders a view's tasks in the layout its Display options ask for (list, board, calendar, table),
  * applying grouping and sorting. Views hand over their tasks plus their own default grouping.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { Id, Project, Section, Task } from '@todontist/core';
 import { projectTree, sortedLabels, taskTree, type TaskNode } from '@todontist/client';
 import { uncompleteTasks } from '../actions.js';
@@ -17,9 +17,10 @@ import { TaskList, type ListMode, type ListNode, type TaskGroup } from '../tasks
 import { ProjectCrumb, TaskContent, type RowOptions } from '../tasks/TaskRow.js';
 import { comparator, groupTasks, sortTree, type ArrangeCtx, type Bucket } from './arrange.js';
 import { Board, type BoardReorder } from './Board.js';
-import { CalendarLayout } from './Calendar.js';
 import type { ViewOpts } from './options.js';
-import { TableLayout } from './Table.js';
+
+const CalendarLayout = lazy(() => import('./Calendar.js').then((m) => ({ default: m.CalendarLayout })));
+const TableLayout = lazy(() => import('./Table.js').then((m) => ({ default: m.TableLayout })));
 
 export function useArrangeCtx(): ArrangeCtx {
   const { state } = useData();
@@ -136,12 +137,18 @@ export function TaskLayout(p: LayoutProps) {
   }
 
   if (opts.layout === 'calendar')
-    return <CalendarLayout viewKey={p.viewKey} opts={opts} tasks={p.tasks} addDefaults={p.addDefaults} />;
+    return (
+      <Suspense fallback={null}>
+        <CalendarLayout viewKey={p.viewKey} opts={opts} tasks={p.tasks} addDefaults={p.addDefaults} />
+      </Suspense>
+    );
 
   if (opts.layout === 'table')
     return (
       <>
-        <TableLayout groups={groups} rowOptions={p.rowOptions ?? {}} />
+        <Suspense fallback={null}>
+          <TableLayout groups={groups} rowOptions={p.rowOptions ?? {}} />
+        </Suspense>
         <CompletedList tasks={completed} />
         {p.footer}
       </>

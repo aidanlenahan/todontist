@@ -2,7 +2,7 @@
  * The app's single sync client, plus React hooks and browser wiring (focus/online triggers,
  * background sync, Ctrl+Z). Components read data with useData() and write with dispatch().
  */
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import {
   HttpTransport,
   MemoryPersistence,
@@ -70,14 +70,38 @@ export function useData(): ClientSnapshot {
   return useSyncExternalStore(client.subscribe, client.getSnapshot);
 }
 
-/** The current time, refreshed every `everyMs` (views that depend on "today" re-render at midnight). */
-export function useNow(everyMs = 60_000): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), everyMs);
-    return () => clearInterval(id);
-  }, [everyMs]);
-  return now;
+/** One value out of the data: re-renders only when that value changes (rows in long lists). */
+export function useDataSelector<T>(select: (s: ClientSnapshot) => T): T {
+  return useSyncExternalStore(client.subscribe, () => select(client.getSnapshot()));
+}
+
+// One clock for the whole app, however many rows show a date.
+let clock = new Date();
+let clockTimer: ReturnType<typeof setInterval> | undefined;
+const clockListeners = new Set<() => void>();
+const tick = () => {
+  clock = new Date();
+  clockListeners.forEach((l) => l());
+};
+const onClock = (l: () => void) => {
+  if (!clockListeners.size) {
+    clock = new Date();
+    clockTimer = setInterval(tick, 60_000);
+    // Timers stop while a phone sleeps: catch up at once when the app comes back.
+    document.addEventListener('visibilitychange', tick);
+  }
+  clockListeners.add(l);
+  return () => {
+    clockListeners.delete(l);
+    if (clockListeners.size) return;
+    clearInterval(clockTimer);
+    document.removeEventListener('visibilitychange', tick);
+  };
+};
+
+/** The current time, refreshed every minute (views that depend on "today" re-render at midnight). */
+export function useNow(): Date {
+  return useSyncExternalStore(onClock, () => clock);
 }
 
 /**

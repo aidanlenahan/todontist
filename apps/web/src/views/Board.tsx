@@ -24,7 +24,14 @@ import { isTouchContextMenu, registerList, useDrag, type DragData, type Projecti
 import { colorHex } from '../format.js';
 import { plainText } from '../markdown.js';
 import { openTask } from '../router.js';
-import { focusTask, getSelection, rangeSelect, targetIds, toggleSelect, useSelection } from '../selection.js';
+import {
+  focusTask,
+  getSelection,
+  rangeSelect,
+  targetIds,
+  toggleSelect,
+  useTaskSelection,
+} from '../selection.js';
 import { sectionLimitReached } from '../shell/ProjectEditor.js';
 import { promptDialog } from '../ui/dialog.js';
 import { Icon } from '../ui/icons.js';
@@ -399,14 +406,12 @@ function Card({
 }) {
   const { state: s } = useData();
   const now = useNow();
-  const sel = useSelection();
   const sortable = useSortable({
     id: cardId(colKey, t.id),
     data: { kind: 'task', listId: boardId, label: plainText(t.content), board: true } satisfies DragData,
   });
   const counts = taskCounts(s);
-  const focused = sel.focused === t.id;
-  const selected = sel.selected.has(t.id);
+  const { focused, selected } = useTaskSelection(t.id);
 
   const onClick = (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest('a, button')) return;
@@ -457,7 +462,7 @@ function Card({
                 opts={rowOptions}
                 counts={{
                   comments: counts.comments.get(t.id) ?? 0,
-                  subtasks: counts.children.get(t.id) ?? null,
+                  subtasks: counts.children.get(t.id)?.join('/') ?? null,
                 }}
               />
               {rowOptions.showProject && <ProjectCrumb task={t} />}

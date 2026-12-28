@@ -2,7 +2,7 @@
 import { isUncompletable, type Task } from '@todontist/core';
 import type { Settings } from '@todontist/sync';
 import { completeTasks } from '../actions.js';
-import { useData } from '../data.js';
+import { useDataSelector } from '../data.js';
 import { dueLocal } from '@todontist/client';
 import { colorHex, deadlineChip, dueChip, durationLabel, formatTimeOfDay } from '../format.js';
 import { renderInline, plainText } from '../markdown.js';
@@ -49,7 +49,7 @@ export function TaskChips({
   settings: Settings;
   now: Date;
   opts: RowOptions;
-  counts: { comments: number; subtasks: [number, number] | null };
+  counts: { comments: number; /** "done/all" */ subtasks: string | null };
 }) {
   let due = dueChip(task.due, settings, now);
   if (opts.hideDate && due) {
@@ -64,7 +64,7 @@ export function TaskChips({
     chips.push(
       <span key="sub" className="chip chip-muted" title="Sub-tasks completed">
         <Icon name="subtasks" size={13} />
-        {counts.subtasks[0]}/{counts.subtasks[1]}
+        {counts.subtasks}
       </span>,
     );
   }
@@ -115,13 +115,14 @@ export function TaskChips({
 }
 
 function LabelChip({ name }: { name: string }) {
-  const { state } = useData();
-  const label = Object.values(state.labels).find((l) => l.name.toLowerCase() === name.toLowerCase());
+  const color = useDataSelector(
+    (d) => Object.values(d.state.labels).find((l) => l.name.toLowerCase() === name.toLowerCase())?.color,
+  );
   return (
     <Link
       to={{ name: 'label', label: name }}
       className="chip chip-label"
-      style={{ color: colorHex(label?.color) }}
+      style={{ color: colorHex(color) }}
       onClick={(e) => e.stopPropagation()}
     >
       <Icon name="label" size={13} />
@@ -131,10 +132,9 @@ function LabelChip({ name }: { name: string }) {
 }
 
 export function ProjectCrumb({ task }: { task: Task }) {
-  const { state } = useData();
-  const p = state.projects[task.projectId];
+  const p = useDataSelector((d) => d.state.projects[task.projectId]);
+  const sec = useDataSelector((d) => (task.sectionId ? d.state.sections[task.sectionId] : null));
   if (!p) return null;
-  const sec = task.sectionId ? state.sections[task.sectionId] : null;
   return (
     <Link
       to={p.isInbox ? { name: 'inbox' } : { name: 'project', id: p.id }}

@@ -30,5 +30,18 @@ export default defineConfig({
     port: 5173,
     proxy: { '/api': 'http://localhost:3000' },
   },
-  build: { sourcemap: true },
+  build: {
+    sourcemap: true,
+    rollupOptions: {
+      output: {
+        // Libraries change rarely: in files of their own they stay cached between releases.
+        manualChunks(id) {
+          if (!id.includes('/node_modules/')) return;
+          if (/\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+          if (id.includes('/@dnd-kit/')) return 'dnd';
+          if (/\/(dexie|zod|ulid[a-z]*)\//.test(id)) return 'data';
+        },
+      },
+    },
+  },
 });

@@ -10,18 +10,22 @@ import { client, useData } from '../data.js';
 import { colorHex } from '../format.js';
 import { navigate, type Route } from '../router.js';
 import { fuzzy, highlightRuns } from '../search/match.js';
-import { openNotificationSettings } from '../shell/NotificationSettings.js';
 import { openProjectEditor } from '../shell/ProjectEditor.js';
-import { openTemplates } from '../templates/TemplatesDialog.js';
+import {
+  openFilterEditor,
+  openLabelEditor,
+  openNotificationSettings,
+  openSettings,
+  openShortcutsHelp,
+  openTemplates,
+} from '../dialogs.js';
 import { formatTheme, parseTheme, type Theme } from '../theme.js';
 import { Modal } from '../ui/dialog.js';
 import { Icon, type IconName } from '../ui/icons.js';
 import { openSheet } from '../ui/sheet.js';
 import { showToast } from '../ui/toast.js';
-import { openShortcutsHelp, ShortcutHint } from '../shell/ShortcutsHelp.js';
-import { openSettings } from '../settings/Settings.js';
+import { ShortcutHint } from '../shell/Shortcut.js';
 import { openQuickAdd, toggleSidebar } from '../ui-state.js';
-import { openFilterEditor, openLabelEditor } from '../views/FiltersLabels.js';
 
 export interface Command {
   id: string;

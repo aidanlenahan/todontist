@@ -41,7 +41,7 @@ import type { TaskGroup } from '../tasks/TaskList.js';
 import { openTaskPopover } from '../tasks/TaskMenu.js';
 import { sectionBuckets, type Bucket } from './arrange.js';
 import { DisplayMenu } from './DisplayMenu.js';
-import { openFilterEditor, openLabelEditor } from './FiltersLabels.js';
+import { openFilterEditor, openLabelEditor } from '../dialogs.js';
 import { TaskLayout } from './Layout.js';
 import { setViewOptions, useViewOptions } from './view-options.js';
 import { ProjectMark, sectionLimitReached } from '../shell/ProjectEditor.js';
@@ -786,8 +786,6 @@ export function FilterView({ id }: { id: Id }) {
     </>
   );
 }
-
-export { FiltersLabelsView } from './FiltersLabels.js';
 
 // ── Completed & Activity ────────────────────────────────────────────────────
 

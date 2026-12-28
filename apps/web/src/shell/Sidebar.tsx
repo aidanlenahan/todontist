@@ -32,7 +32,7 @@ import { backgroundRoute, Link, useRoute, type Route } from '../router.js';
 import { Icon, type IconName } from '../ui/icons.js';
 import { Menu, useAnchor } from '../ui/popover.js';
 import { closeDrawerOnMobile, setSidebar, useUi } from '../ui-state.js';
-import { openTemplates } from '../templates/TemplatesDialog.js';
+import { openTemplates } from '../dialogs.js';
 import { addProject, projectMenuItems } from './project-menu.js';
 import { ProjectMark } from './ProjectEditor.js';
 

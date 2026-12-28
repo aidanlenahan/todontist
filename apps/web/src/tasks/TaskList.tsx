@@ -6,7 +6,16 @@
  */
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import {
   compareKeys,
   isUncompletable,
@@ -29,7 +38,7 @@ import {
   subtreeHeight,
   toggleCollapsed,
 } from '../actions.js';
-import { client, useData, useNow } from '../data.js';
+import { client, useDataSelector, useNow } from '../data.js';
 import { useSwipe } from './swipe.js';
 import {
   INDENT_PX,
@@ -50,7 +59,7 @@ import {
   setEditing,
   targetIds,
   toggleSelect,
-  useSelection,
+  useTaskSelection,
 } from '../selection.js';
 import { confirmDialog, promptDialog } from '../ui/dialog.js';
 import { Icon } from '../ui/icons.js';
@@ -713,7 +722,23 @@ function InlineAdd({
 
 // ── Row ───────────────────────────────────────────────────────────────────
 
-function TaskRowItem({
+/** Rows only draw again when something they show changed (the list builds new `row` objects each time). */
+const TaskRowItem = memo(TaskRowView, (a, b) => {
+  const x = a.row;
+  const y = b.row;
+  return (
+    x.task === y.task &&
+    x.id === y.id &&
+    x.hasKids === y.hasKids &&
+    x.occurrence === y.occurrence &&
+    a.depth === b.depth &&
+    a.listId === b.listId &&
+    a.options.showProject === b.options.showProject &&
+    a.options.hideDate === b.options.hideDate
+  );
+});
+
+function TaskRowView({
   row,
   depth,
   listId,
@@ -724,17 +749,18 @@ function TaskRowItem({
   listId: string;
   options: RowOptions;
 }) {
-  const { state: s } = useData();
-  const now = useNow();
-  const sel = useSelection();
   const t = row.task;
+  const settings = useDataSelector((d) => d.state.settings);
+  const comments = useDataSelector((d) => taskCounts(d.state).comments.get(t.id) ?? 0);
+  const subtasks = useDataSelector((d) => taskCounts(d.state).children.get(t.id)?.join('/') ?? null);
+  const now = useNow();
+  const sel = useTaskSelection(t.id);
   const [completing, setCompleting] = useState(false);
   const sortable = useSortable({
     id: row.id,
     disabled: !!row.occurrence,
     data: { kind: 'task', listId, label: plainText(t.content) } satisfies DragData,
   });
-  const counts = taskCounts(s);
   const isOcc = !!row.occurrence;
   const rowRef = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ complete: () => void }>({ complete: () => {} });
@@ -747,12 +773,12 @@ function TaskRowItem({
         openTaskPopover('schedule', el, [t.id]);
       },
     },
-    !isOcc && !t.checked && sel.editing !== t.id,
+    !isOcc && !t.checked && !sel.editing,
   );
-  const focused = !isOcc && sel.focused === t.id;
-  const selected = !isOcc && sel.selected.has(t.id);
+  const focused = !isOcc && sel.focused;
+  const selected = !isOcc && sel.selected;
 
-  if (sel.editing === t.id && !isOcc) {
+  if (sel.editing && !isOcc) {
     return (
       <li className="inline-edit" style={{ paddingLeft: depth * INDENT_PX }}>
         <TaskEditor
@@ -860,13 +886,10 @@ function TaskRowItem({
           <div className="task-meta">
             <TaskChips
               task={t}
-              settings={s.settings}
+              settings={settings}
               now={now}
               opts={isOcc ? { ...options, hideDate: true } : options}
-              counts={{
-                comments: counts.comments.get(t.id) ?? 0,
-                subtasks: counts.children.get(t.id) ?? null,
-              }}
+              counts={{ comments, subtasks }}
             />
             {options.showProject && <ProjectCrumb task={t} />}
           </div>

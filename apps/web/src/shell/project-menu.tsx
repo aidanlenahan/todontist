@@ -2,7 +2,7 @@
 import type { Project } from '@todontist/core';
 import { copyText, run, state } from '../actions.js';
 import { absoluteUrl, navigate, useRoute } from '../router.js';
-import { exportProject, openTemplates, saveAsTemplate } from '../templates/TemplatesDialog.js';
+import { exportProject, openTemplates, saveAsTemplate } from '../dialogs.js';
 import { confirmDialog } from '../ui/dialog.js';
 import type { MenuEntry } from '../ui/popover.js';
 import { openProjectEditor } from './ProjectEditor.js';

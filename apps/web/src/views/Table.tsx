@@ -9,7 +9,14 @@ import { useData, useNow } from '../data.js';
 import { colorHex, deadlineChip, dueChip, durationLabel } from '../format.js';
 import { plainText } from '../markdown.js';
 import { openTask } from '../router.js';
-import { focusTask, getSelection, rangeSelect, targetIds, toggleSelect, useSelection } from '../selection.js';
+import {
+  focusTask,
+  getSelection,
+  rangeSelect,
+  targetIds,
+  toggleSelect,
+  useTaskSelection,
+} from '../selection.js';
 import { Icon } from '../ui/icons.js';
 import type { ListNode, TaskGroup } from '../tasks/TaskList.js';
 import { menuTargets, openTaskPopover, type TaskPopoverKind } from '../tasks/TaskMenu.js';
@@ -129,8 +136,8 @@ export function TableLayout({ groups }: { groups: TaskGroup[]; rowOptions: RowOp
 function TableRow({ row }: { row: Row }) {
   const { state: s } = useData();
   const now = useNow();
-  const sel = useSelection();
   const t = row.node.task;
+  const sel = useTaskSelection(t.id);
   const occ = !!row.node.occurrence;
   const project = s.projects[t.projectId];
   const section = t.sectionId ? s.sections[t.sectionId] : null;
@@ -150,7 +157,7 @@ function TableRow({ row }: { row: Row }) {
   };
   return (
     <tr
-      className={`task-row table-row ${sel.focused === t.id && !occ ? 'focused' : ''} ${sel.selected.has(t.id) ? 'selected' : ''} ${occ ? 'occurrence' : ''}`}
+      className={`task-row table-row ${sel.focused && !occ ? 'focused' : ''} ${sel.selected ? 'selected' : ''} ${occ ? 'occurrence' : ''}`}
       data-task-id={occ ? undefined : t.id}
       onClick={onClick}
       onContextMenu={(e) => {

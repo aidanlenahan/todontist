@@ -26,6 +26,12 @@ const subscribe = (l: () => void) => {
 
 export const getSelection = () => s;
 export const useSelection = () => useSyncExternalStore(subscribe, getSelection);
+/** One task's part of it, so moving the cursor only redraws the rows it left and entered. */
+export const useTaskSelection = (id: Id) => ({
+  focused: useSyncExternalStore(subscribe, () => s.focused === id),
+  selected: useSyncExternalStore(subscribe, () => s.selected.has(id)),
+  editing: useSyncExternalStore(subscribe, () => s.editing === id),
+});
 
 export function visibleTaskIds(): Id[] {
   const main = document.getElementById('main');
