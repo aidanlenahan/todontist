@@ -12,6 +12,7 @@ import {
 } from '@todontist/client';
 import { DexiePersistence } from '@todontist/client/dexie';
 import { remapUrlId } from './router.js';
+import { dismissUndoToast } from './ui/toast.js';
 
 export const BACKGROUND_SYNC_TAG = 'todontist-sync';
 
@@ -56,7 +57,10 @@ export function startClient(): void {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
     const t = e.target as HTMLElement | null;
     if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
-    if (client.undo()) e.preventDefault();
+    const id = client.getSnapshot().undo?.id;
+    if (!client.undo()) return;
+    e.preventDefault();
+    if (id) dismissUndoToast(id);
   });
 }
 

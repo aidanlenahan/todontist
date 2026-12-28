@@ -41,10 +41,10 @@ export function run(
 ): (string | undefined)[] {
   const list = Array.isArray(cmds) ? cmds : [cmds];
   if (!list.length) return [];
-  const { ids } = client.dispatch(list, { undo: opts.undo ?? true });
-  if (opts.toast !== false && opts.undo !== false) {
+  const { ids, undoId } = client.dispatch(list, { undo: opts.undo ?? true });
+  if (opts.toast !== false && undoId) {
     const label = typeof opts.toast === 'string' ? opts.toast : (client.getSnapshot().undo?.label ?? 'Done');
-    showToast({ message: label, action: { label: 'Undo', run: () => client.undo() } });
+    showToast({ message: label, action: { label: 'Undo', run: () => client.undo(undoId) }, undoId });
   }
   return ids;
 }

@@ -19,6 +19,18 @@ function safeName(name: string): string {
   return (cleaned || 'file').slice(0, 255);
 }
 
+/** One "bytes=a-b" range (inclusive); null = send everything; "invalid" = 416. */
+export function byteRange(
+  header: string | undefined,
+  size: number,
+): { start: number; end: number } | 'invalid' | null {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header?.trim() ?? '');
+  if (!m || (!m[1] && !m[2])) return null; // none, malformed or several ranges: the whole file is fine
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  return start >= size || start > end ? 'invalid' : { start, end };
+}
+
 /** Saves a file under DATA_DIR/uploads and records it; returns the attachment to put on a comment. */
 export function storeUpload(
   db: DB,
@@ -86,10 +98,18 @@ export function uploadRoutes(db: DB, ownerId: string, dataDir: string) {
       return c.json({ error: 'not_found' }, 404);
     }
     const inline = INLINE_TYPES.test(row.mime);
-    return new Response(Readable.toWeb(createReadStream(file)) as ReadableStream, {
+    // Safari only plays audio and video from servers that answer byte ranges.
+    const range = byteRange(c.req.header('range'), row.size);
+    if (range === 'invalid')
+      return c.body(null, 416, { 'content-range': `bytes */${row.size}`, 'accept-ranges': 'bytes' });
+    const stream = createReadStream(file, range ?? {});
+    return new Response(Readable.toWeb(stream) as ReadableStream, {
+      status: range ? 206 : 200,
       headers: {
+        'accept-ranges': 'bytes',
+        ...(range ? { 'content-range': `bytes ${range.start}-${range.end}/${row.size}` } : {}),
         'content-type': inline ? row.mime : 'application/octet-stream',
-        'content-length': String(row.size),
+        'content-length': String(range ? range.end - range.start + 1 : row.size),
         'content-disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(row.file_name)}`,
         'content-security-policy': "sandbox; default-src 'none'",
         'x-content-type-options': 'nosniff',

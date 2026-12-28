@@ -9,6 +9,7 @@ import { taskDescendants, Draft } from './reducer.js';
 import type { DataState } from './state.js';
 
 export interface UndoEntry {
+  id: string;
   label: string;
   uuids: string[];
   /** null: can only be undone while the commands are still queued. */

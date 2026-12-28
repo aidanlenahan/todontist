@@ -33,6 +33,20 @@ function setup() {
 }
 
 describe('REST API', () => {
+  it('leaves #names that match no project in the text', async () => {
+    const { call } = setup();
+    const t = await call('POST', '/tasks', { text: 'Review PR #1234 /nowhere tomorrow' });
+    expect(t.body).toMatchObject({ content: 'Review PR #1234 /nowhere', projectName: 'Inbox' });
+  });
+
+  it('changes nothing when part of an edit is refused', async () => {
+    const { call } = setup();
+    const t = await call('POST', '/tasks', { content: 'Before' });
+    const r = await call('PATCH', `/tasks/${t.body.id}`, { content: 'After', projectId: 'nope' });
+    expect(r.status).toBe(422);
+    expect((await call('GET', `/tasks/${t.body.id}`)).body.content).toBe('Before');
+  });
+
   it('adds with Quick Add text, lists with a filter, updates, completes and comments', async () => {
     const { call } = setup();
     await call('POST', '/projects', { name: 'Work' });

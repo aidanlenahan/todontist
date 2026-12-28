@@ -214,7 +214,7 @@ describe('sync client against the real engine', () => {
     expect(task(c, 'Keep me')).toBeUndefined();
     await c.syncNow();
     expect(engine.sync({}).tasks!.some((t) => t.id === id)).toBe(true); // not sent yet
-    expect(c.getSnapshot().undo).toEqual({ label: 'Task deleted' });
+    expect(c.getSnapshot().undo).toMatchObject({ label: 'Task deleted' });
     expect(c.undo()).toBe(true);
     expect(task(c, 'Keep me')).toBeDefined();
     expect(c.getSnapshot().pendingCount).toBe(0);
@@ -256,6 +256,35 @@ describe('sync client against the real engine', () => {
     expect(task(c, 'Oops')).toBeUndefined();
     expect(c.getSnapshot().pendingCount).toBe(0);
     expect(c.undo()).toBe(false);
+  });
+
+  it('undoes the chosen action, not whatever came after it', async () => {
+    const { transport, engine } = server();
+    const { c } = client(transport);
+    await c.start();
+    c.dispatch({ type: 'task_add', args: { content: 'One' } });
+    c.dispatch({ type: 'task_add', args: { content: 'Two' } });
+    await c.syncNow();
+    const del = c.dispatch({ type: 'task_delete', args: { id: task(c, 'One')!.id } });
+    c.dispatch({ type: 'comment_add', args: { taskId: task(c, 'Two')!.id, content: 'note' } });
+    expect(c.undo(del.undoId!)).toBe(true);
+    expect(task(c, 'One')).toBeDefined();
+    expect(c.undo(del.undoId!)).toBe(false); // only once
+    await c.syncNow();
+    expect(engine.sync({}).comments!.map((x) => x.content)).toEqual(['note']);
+  });
+
+  it('undoes an unsent add that later changes were built on', async () => {
+    const { transport, engine } = server();
+    const { c } = client(transport);
+    await c.start();
+    const add = c.dispatch({ type: 'task_add', args: { content: 'Parent' } });
+    c.dispatch({ type: 'comment_add', args: { taskId: add.ids[0]!, content: 'note' } });
+    expect(c.undo(add.undoId!)).toBe(true);
+    expect(task(c, 'Parent')).toBeUndefined();
+    await c.syncNow();
+    expect(c.getSnapshot().failures).toEqual([]);
+    expect(engine.sync({}).tasks!.some((t) => t.content === 'Parent')).toBe(false);
   });
 
   it('advances recurring tasks optimistically exactly like the server', async () => {

@@ -126,6 +126,7 @@ export async function receiveEmail(
     sections,
     labels,
     smartDates: settings.smartDateRecognition,
+    existingOnly: true,
   });
   const content = (r.content.trim() || subject).slice(0, 1024);
 

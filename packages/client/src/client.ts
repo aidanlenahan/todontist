@@ -23,7 +23,7 @@ export interface ClientSnapshot {
   pendingCount: number;
   lastSyncAt: string | null;
   failures: CommandFailure[];
-  undo: { label: string } | null;
+  undo: { id: string; label: string } | null;
   /** Local data has been loaded (it may still be empty before the first sync). */
   ready: boolean;
   /** At least one sync has completed since the data was last cleared. */
@@ -163,12 +163,13 @@ export class SyncClient {
 
   /**
    * Applies commands locally and queues them. Returns their uuids and the ids of created objects
-   * (temp ids until the server confirms them; see onIdRemap / resolveId).
+   * (temp ids until the server confirms them; see onIdRemap / resolveId). Pass `undoId` to undo()
+   * to revert exactly this action, whatever came after it.
    */
   dispatch(
     input: NewCommand | NewCommand[],
     options: DispatchOptions = {},
-  ): { uuids: string[]; ids: (string | undefined)[] } {
+  ): { uuids: string[]; ids: (string | undefined)[]; undoId: string | null } {
     const cmds = Array.isArray(input) ? input : [input];
     const nowDate = this.now;
     const now = nowDate.toISOString();
@@ -204,24 +205,29 @@ export class SyncClient {
       ids.push(tempId ?? (c.args as { id?: string }).id);
     }
 
-    if (undoable) {
+    const undoId = undoable ? uuids[0]! : null;
+    if (undoId) {
       const label = typeof options.undo === 'string' ? options.undo : undoLabel(cmds);
-      this.undoStack.push({ label, uuids, inverse });
+      this.undoStack.push({ id: undoId, label, uuids, inverse });
       if (this.undoStack.length > MAX_UNDO) this.undoStack.shift();
     }
     this.persist(() => this.opts.persistence.putPending(queued));
     this.updateSnapshot();
     if (queued.some((c) => c.holdUntil)) this.scheduleHeld();
     this.schedule(this.opts.debounceMs ?? 250);
-    return { uuids, ids };
+    return { uuids, ids, undoId };
   }
 
-  /** Reverts the most recent undoable action. Returns false if there was nothing (or it can't be undone). */
-  undo(): boolean {
-    const entry = this.undoStack.pop();
+  /**
+   * Reverts the action with this id (from dispatch), or the most recent one. Returns false if there
+   * was nothing (or it can't be undone).
+   */
+  undo(id?: string): boolean {
+    const at = id ? this.undoStack.findIndex((e) => e.id === id) : this.undoStack.length - 1;
+    const [entry] = at < 0 ? [] : this.undoStack.splice(at, 1);
     if (!entry) return false;
     const queued = entry.uuids.every((u) => this.pending.some((c) => c.uuid === u) && !this.inflight.has(u));
-    if (queued) {
+    if (queued && !(entry.inverse && this.isBuiltOn(entry.uuids))) {
       const drop = new Set(entry.uuids);
       this.pending = this.pending.filter((c) => !drop.has(c.uuid));
       this.persist(() => this.opts.persistence.removePending(entry.uuids));
@@ -235,6 +241,18 @@ export class SyncClient {
     if (entry.inverse.length) this.dispatch(entry.inverse, { undo: false });
     else this.updateSnapshot();
     return true;
+  }
+
+  /** Whether a later queued command uses something these commands created (then it can't be dropped). */
+  private isBuiltOn(uuids: string[]): boolean {
+    const own = new Set(uuids);
+    const made = this.pending.filter((c) => own.has(c.uuid) && c.tempId).map((c) => c.tempId!);
+    if (!made.length) return false;
+    return this.pending.some((c) => {
+      if (own.has(c.uuid)) return false;
+      const args = JSON.stringify(c.args);
+      return made.some((id) => args.includes(id));
+    });
   }
 
   dismissFailures(): void {
@@ -483,7 +501,7 @@ export class SyncClient {
       pendingCount: this.pending.length,
       lastSyncAt: this.lastSyncAt,
       failures: this.failures,
-      undo: top ? { label: top.label } : null,
+      undo: top ? { id: top.id, label: top.label } : null,
       ready: this.ready,
       synced: this.synced,
     };

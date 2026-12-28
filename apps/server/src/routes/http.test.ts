@@ -93,6 +93,19 @@ describe('HTTP API', () => {
     expect(got.headers.get('content-security-policy')).toContain('sandbox');
     expect(await got.text()).toBe('<script>alert(1)</script>');
 
+    // Byte ranges (Safari needs them to play audio and video).
+    const part = (range: string) => a.request(att.url, { headers: { range } });
+    const first = await part('bytes=0-1');
+    expect([first.status, first.headers.get('content-range'), await first.text()]).toEqual([
+      206,
+      'bytes 0-1/25',
+      '<s',
+    ]);
+    expect(await (await part('bytes=-7')).text()).toBe('script>');
+    expect(await (await part('bytes=17-')).text()).toBe('/script>');
+    expect((await part('bytes=25-')).status).toBe(416);
+    expect((await part('bytes=0-1,3-4')).status).toBe(200);
+
     const sync = await post(a, {
       commands: [
         { type: 'task_add', uuid: 'x', tempId: 't', args: { content: 'with file' } },

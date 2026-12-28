@@ -76,7 +76,8 @@ export class SyncEngine {
     return (this.opts.clock?.() ?? new Date()).toISOString();
   }
 
-  sync(body: unknown): SyncResponse {
+  /** `atomic`: if one command is refused, none of them is kept (each still reports its own status). */
+  sync(body: unknown, opts: { atomic?: boolean } = {}): SyncResponse {
     if (typeof body !== 'object' || body === null) throw new SyncRequestError('Body must be a JSON object');
     const req = body as Record<string, unknown>;
     const commands = req.commands ?? [];
@@ -91,11 +92,24 @@ export class SyncEngine {
     const tempIdMapping: Record<string, string> = {};
     const seqBefore = currentSeq(this.db);
 
-    for (const raw of commands) {
-      const env = commandEnvelopeSchema.safeParse(raw);
-      if (!env.success) throw new SyncRequestError('Every command needs a type and a uuid');
-      const { uuid } = env.data;
-      syncStatus[uuid] = this.runCommand(env.data, tempIdMapping);
+    const runAll = () => {
+      for (const raw of commands) {
+        const env = commandEnvelopeSchema.safeParse(raw);
+        if (!env.success) throw new SyncRequestError('Every command needs a type and a uuid');
+        const { uuid } = env.data;
+        syncStatus[uuid] = this.runCommand(env.data, tempIdMapping);
+      }
+      return Object.values(syncStatus).every((s) => s === 'ok');
+    };
+    if (!opts.atomic) runAll();
+    else {
+      this.db.exec('BEGIN IMMEDIATE');
+      let ok = false;
+      try {
+        ok = runAll();
+      } finally {
+        this.db.exec(ok ? 'COMMIT' : 'ROLLBACK');
+      }
     }
 
     const seqAfter = currentSeq(this.db);

@@ -5,6 +5,8 @@ export interface Toast {
   id: number;
   message: string;
   action?: { label: string; run: () => void };
+  /** The action (client undo id) its Undo button reverts. */
+  undoId?: string;
   /** ms; 0 = stays until dismissed */
   timeout: number;
   tone?: 'info' | 'error';
@@ -36,6 +38,12 @@ export function runUndoToast(): boolean {
 export function dismissToast(id: number): void {
   toasts = toasts.filter((t) => t.id !== id);
   emit();
+}
+
+/** Hides the toast of an action that was undone another way (Ctrl+Z). */
+export function dismissUndoToast(undoId: string): void {
+  const t = toasts.find((x) => x.undoId === undoId);
+  if (t) dismissToast(t.id);
 }
 
 const subscribe = (l: () => void) => {

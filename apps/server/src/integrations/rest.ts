@@ -53,10 +53,10 @@ export function restRoutes(db: DB, ownerId: string, engine: SyncEngine, clock?: 
     return rowToObject<T>(table, r);
   };
 
-  /** Runs commands; returns the id map. Throws the first failure as a 422. */
+  /** Runs commands, all or none; returns the id map. Throws the first failure as a 422. */
   const exec = (commands: { type: string; args: Record<string, unknown>; tempId?: string }[]) => {
     const withIds = commands.map((c) => ({ ...c, uuid: randomUUID() }));
-    const res = engine.sync({ commands: withIds }) as {
+    const res = engine.sync({ commands: withIds }, { atomic: true }) as {
       syncStatus: Record<string, unknown>;
       tempIdMapping: Record<string, string>;
     };
@@ -163,6 +163,7 @@ export function restRoutes(db: DB, ownerId: string, engine: SyncEngine, clock?: 
         sections: rows<Section>('sections').filter((s) => !s.isArchived),
         labels: rows<Label>('labels').map((l) => l.name),
         smartDates: true,
+        existingOnly: true,
       });
       if (!r.content.trim()) throw new ApiError(400, 'The text has no task name');
       Object.assign(args, {

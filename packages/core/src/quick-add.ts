@@ -25,6 +25,11 @@ export interface QuickAddContext extends DateContext {
   projects?: { id: string; name: string }[];
   sections?: { id: string; name: string; projectId: string }[];
   labels?: string[];
+  /**
+   * Leave #names and /names that match no project or section in the text (API and email: nobody is
+   * there to see "#1234" turn into a project).
+   */
+  existingOnly?: boolean;
   /** Character ranges the user un-highlighted: kept as plain text. */
   ignore?: Range[];
   /** Setting "smart date recognition"; false leaves dates in the text. */
@@ -129,7 +134,7 @@ export function parseQuickAdd(input: string, ctx: QuickAddContext): QuickAddResu
   const projects = [...(ctx.projects ?? [])].sort((a, b) => b.name.length - a.name.length);
   for (const at of prefixPositions(input, '#')) {
     const hit = matchName(input, at + 1, projects);
-    if (!hit || !free(at, hit.end)) continue;
+    if (!hit || (ctx.existingOnly && !hit.item) || !free(at, hit.end)) continue;
     result.project = { id: hit.item?.id ?? null, name: hit.name };
     take('project', at, hit.end);
     break;
@@ -141,7 +146,7 @@ export function parseQuickAdd(input: string, ctx: QuickAddContext): QuickAddResu
     .sort((a, b) => b.name.length - a.name.length);
   for (const at of prefixPositions(input, '/')) {
     const hit = matchName(input, at + 1, sections);
-    if (!hit || !free(at, hit.end)) continue;
+    if (!hit || (ctx.existingOnly && !hit.item) || !free(at, hit.end)) continue;
     result.section = { id: hit.item?.id ?? null, name: hit.name, projectId: hit.item?.projectId ?? null };
     take('section', at, hit.end);
     break;
