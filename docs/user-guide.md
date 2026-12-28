@@ -92,8 +92,19 @@ each with `:`, `before:` or `after:`.
 | `Ctrl+Z`             | undo                           |
 | `?`                  | all shortcuts                  |
 
-On a phone: swipe a task right to complete, left to schedule; hold to select, or hold and move to drag;
-pull down to sync.
+## On a phone
+
+Add the app to your Home Screen (in Safari: Share › Add to Home Screen). It then opens full screen, works
+offline, and can send you reminders (iOS 16.4 or later; turn them on in Settings › Reminders &
+notifications). Icons, the launch screen and the status bar are read when you add it: after an update
+that changes them, remove it and add it again.
+
+- **Tabs** at the bottom: Inbox, Today, Upcoming, Search and Browse (your projects, filters and labels).
+- **Swipe** a task right to complete it, left to schedule it. **Hold** to select, or hold and move to drag.
+  **Pull down** to sync.
+- Dates, priorities and menus open from the bottom. Drag them down, or tap outside, to close them.
+- In a calendar, **Plan** lists tasks without a date: tap one to pick its day and time.
+- **Text size**: Settings › Theme & text size. It applies to that device only.
 
 ## Email, calendar and scripts
 
